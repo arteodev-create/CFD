@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { userApi } from '@features/user/api';
+import { userApi } from '@entities/user/api';
 import { queryKeys } from '@shared/lib';
+import type { User } from './types';
 
 export const useSuggestedUsers = (limit: number = 3) => {
-    return useQuery({
+    return useQuery<User[]>({
         queryKey: [...queryKeys.suggestedUsers, limit],
         queryFn: async () => {
             const res = await userApi.getSuggestions(limit);

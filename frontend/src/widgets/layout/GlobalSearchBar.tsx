@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, X, Loader2, User as UserIcon, Settings, Hash, FileText, ChevronRight } from 'lucide-react';
+import { Search, X, Settings, Hash, ChevronRight } from 'lucide-react';
 import { LoadingSpinner } from '@shared/ui';
 import { useNavigate } from 'react-router-dom';
 import { searchApi } from '@features/search/api';
 import { Avatar } from '@shared/ui';
+import { getPostRouteId } from '@shared/lib';
 
 import { useTranslation } from 'react-i18next';
 
@@ -68,6 +69,22 @@ const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) => {
         setQuery('');
     };
 
+    const getFeedPath = (algo: any) => {
+        const fallbackSlug = String(algo.name || '')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
+        return `/algorithms/${algo.slug || fallbackSlug || algo.uuid || algo.id}`;
+    };
+
+    const getPostPath = (post: any) => {
+        const author = post.author?.username || post.user?.username;
+        const id = getPostRouteId(post.uuid || post.id, post.routeId, post.short_id || post.shortId);
+        return author && id ? `/${author}/status/${id}` : '/home';
+    };
+
     return (
         <div ref={searchRef} className={`relative max-w-[600px] w-full mx-auto ${className}`}>
             <div className="relative group">
@@ -126,14 +143,14 @@ const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) => {
                         </div>
                     )}
 
-                    {/* Algorithms */}
+                    {/* Feeds */}
                     {results.algorithms && results.algorithms.length > 0 && (
                         <div className="border-b border-zinc-50">
-                            <div className="px-4 py-2.5 text-[11px] font-bold text-zinc-500 bg-zinc-50/50">{t('search.algorithms')}</div>
+                            <div className="px-4 py-2.5 text-[11px] font-bold text-zinc-500 bg-zinc-50/50">{t('search.feeds', 'Feeds')}</div>
                             {results.algorithms?.map(algo => (
                                 <div
                                     key={algo.uuid || algo.id}
-                                    onClick={() => handleSelect(`/marketplace/algorithm/${algo.short_id || algo.uuid}`)}
+                                    onClick={() => handleSelect(getFeedPath(algo))}
                                     className="flex items-center gap-3 px-4 py-3.5 hover:bg-zinc-50 cursor-pointer transition-colors"
                                 >
                                     <div className="w-10 h-10 rounded-[8px] bg-zinc-50 flex items-center justify-center border border-zinc-100">
@@ -160,7 +177,7 @@ const GlobalSearchBar: React.FC<GlobalSearchBarProps> = ({ className }) => {
                                 <div
                                     key={post.uuid || post.id}
                                     onClick={() => {
-                                        handleSelect(`/p/${post.short_id || post.uuid}`);
+                                        handleSelect(getPostPath(post));
                                     }}
                                     className="flex gap-3 px-4 py-4 hover:bg-zinc-50 cursor-pointer transition-colors group border-b border-zinc-50 last:border-none"
                                 >

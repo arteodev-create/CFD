@@ -12,12 +12,15 @@ class PostTransform {
             shortId: post.shortId || encodePostRouteId(post.uuid),
             userId: post.userId,
             content: post.content,
+            topic: post.topic,
             type: post.type,
             status: post.status,
             parentId: post.parentId,
             originalPostId: post.originalPostId,
             visibility: post.visibility,
             createdAt: post.createdAt,
+            isEdited: !!post.isEdited,
+            editedAt: post.editedAt,
             user: UserTransform.formatUser(post.user),
             media: Array.isArray(post.media)
                 ? post.media.map((item) => ({
@@ -36,7 +39,10 @@ class PostTransform {
             repostUser: post.repostUser ? UserTransform.formatUser(post.repostUser) : null,
             isRepostedDisplay: !!post.isRepostedDisplay,
             repostCreatedAt: post.repostCreatedAt,
-            poll: post.poll || null,
+            poll: post.poll ? {
+                ...post.poll,
+                userVoteOptionId: post.poll.userVoteOptionId || null
+            } : null,
             gifUrl: post.gifUrl,
             threadIndex: post.threadIndex,
             threadTotal: post.threadTotal,

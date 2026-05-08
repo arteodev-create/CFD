@@ -2,12 +2,9 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSuggestedUsers } from '@entities/user';
 import { Avatar } from '@shared/ui';
-import { useTranslation } from 'react-i18next';
-import { cn } from '@shared/lib';
 import { VerificationBadge } from '../../verification';
 
 const UserAvatarList: React.FC = () => {
-    const { t } = useTranslation();
     const navigate = useNavigate();
     const { data: rawSuggestions = [], isLoading } = useSuggestedUsers(20);
     
@@ -17,11 +14,7 @@ const UserAvatarList: React.FC = () => {
         const shuffled = [...rawSuggestions];
         for (let i = shuffled.length - 1; i > 0; i--) {
             const j = Math.floor(Math.random() * (i + 1));
-            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[shuffled[i]] ? shuffled[j] : shuffled[i]]; // Placeholder for safe swap
-            // Real Fisher-Yates:
-            const temp = shuffled[i];
-            shuffled[i] = shuffled[j];
-            shuffled[j] = temp;
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
         return shuffled;
     }, [rawSuggestions]);
@@ -80,5 +73,3 @@ const UserAvatarList: React.FC = () => {
 };
 
 export default UserAvatarList;
-
-

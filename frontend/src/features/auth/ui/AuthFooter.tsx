@@ -9,20 +9,19 @@ import { useTranslation } from 'react-i18next';
 const AuthFooter: React.FC = () => {
     const { t } = useTranslation();
     
-    // Translation keys are assumed to be handled or fallback to strings
     const links = [
-        { label: t('footer.about', 'About'), id: 'about' },
-        { label: t('footer.help', 'Assistance'), id: 'help' },
-        { label: t('footer.terms', 'Terms'), id: 'terms' },
-        { label: t('footer.privacy', 'Privacy'), id: 'privacy' },
-        { label: t('footer.cookies', 'Cookies'), id: 'cookies' },
-        { label: t('footer.copyright', 'Copyright'), id: 'copyright' },
-        { label: t('footer.ads', 'Advertising'), id: 'ads' },
-        { label: t('footer.marketing', 'Marketing'), id: 'marketing' },
-        { label: t('footer.business', 'Arteo for Business'), id: 'business' },
-        { label: t('footer.developers', 'Developers'), id: 'developers' },
-        { label: t('footer.directory', 'Directory'), id: 'directory' },
-        { label: t('footer.settings', 'Settings'), id: 'settings' },
+        { label: t('footer.about'), id: 'about' },
+        { label: t('footer.help'), id: 'help' },
+        { label: t('footer.terms'), id: 'terms' },
+        { label: t('footer.privacy'), id: 'privacy' },
+        { label: t('footer.cookies'), id: 'cookies' },
+        { label: t('footer.copyright'), id: 'copyright' },
+        { label: t('footer.ads'), id: 'ads' },
+        { label: t('footer.marketing'), id: 'marketing' },
+        { label: t('footer.business'), id: 'business' },
+        { label: t('footer.developers'), id: 'developers' },
+        { label: t('footer.directory'), id: 'directory' },
+        { label: t('footer.settings'), id: 'settings' },
         { label: 'TikTok', id: 'tiktok', url: 'https://www.tiktok.com/@arteoapp' },
         { label: 'X (Twitter)', id: 'x', url: 'https://x.com/ArteoApp' }
     ];
@@ -44,11 +43,10 @@ const AuthFooter: React.FC = () => {
             </nav>
             
             <div className="text-[12px] text-zinc-500 font-bold whitespace-nowrap">
-                Do Gia Huy By Arteo Social
+                {t('footer.byline')}
             </div>
         </div>
     );
 };
 
 export default AuthFooter;
-

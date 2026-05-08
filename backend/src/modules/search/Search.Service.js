@@ -114,7 +114,7 @@ class SearchService {
      */
     async searchAll(query, options = {}) {
         if (!query || query.trim().length === 0) {
-            return { users: [], posts: [] };
+            return { users: [], posts: [], hashtags: [], feeds: [] };
         }
 
         const q = query.trim();
@@ -122,28 +122,42 @@ class SearchService {
         
         let users = [];
         let posts = [];
+        let hashtags = [];
+        let feeds = [];
 
         if (type === 'people') {
-            users = await IdentificationRepository.searchUsers(q, 20);
+            users = await IdentificationRepository.searchUsers(q, 20, options.currentUserId);
+        } else if (type === 'posts') {
+            posts = await PostRepository.searchPosts(q, { limit: 20, sort: 'popular', currentUserId: options.currentUserId });
+        } else if (type === 'hashtags') {
+            hashtags = await this.searchHashtags(q, 20);
+        } else if (type === 'feeds') {
+            feeds = await this.searchFeeds(q, 20);
         } else if (type === 'media') {
-            posts = await PostRepository.searchPosts(q, { limit: 20, hasMedia: true });
+            posts = await PostRepository.searchPosts(q, { limit: 20, hasMedia: true, currentUserId: options.currentUserId });
         } else if (type === 'latest') {
-            posts = await PostRepository.searchPosts(q, { limit: 20, sort: 'newest' });
+            posts = await PostRepository.searchPosts(q, { limit: 20, sort: 'newest', currentUserId: options.currentUserId });
         } else {
             // Default: 'Top' (Mixed result)
-            const [u, p] = await Promise.all([
-                IdentificationRepository.searchUsers(q, 5),
-                PostRepository.searchPosts(q, { limit: 20, sort: 'popular' })
+            const [u, p, h, f] = await Promise.all([
+                IdentificationRepository.searchUsers(q, 5, options.currentUserId),
+                PostRepository.searchPosts(q, { limit: 20, sort: 'popular', currentUserId: options.currentUserId }),
+                this.searchHashtags(q, 8),
+                this.searchFeeds(q, 8)
             ]);
             users = u;
             posts = p;
+            hashtags = h;
+            feeds = f;
         }
 
         Logger.info(`[SearchService] Universal search executed [${type}]: "${q}"`);
 
         return {
             users: users.map(u => TransformUtils.formatUser(u)),
-            posts: posts.map(p => TransformUtils.formatPost(p))
+            posts: posts.map(p => TransformUtils.formatPost(p)),
+            hashtags,
+            feeds
         };
     }
 
@@ -162,7 +176,7 @@ class SearchService {
      */
     async searchUsers(query, options = {}) {
         const { limit = 20 } = options;
-        const users = await IdentificationRepository.searchUsers(query, limit);
+        const users = await IdentificationRepository.searchUsers(query, limit, options.currentUserId);
         Logger.info(`[SearchService] User search executed: "${query}"`);
         return users.map(u => TransformUtils.formatUser(u));
     }
@@ -315,6 +329,29 @@ class SearchService {
             ? hashtags.filter(h => h.name.toLowerCase().includes(query.toLowerCase()))
             : hashtags;
         return filtered.map(h => TransformUtils.formatHashtag(h));
+    }
+
+    async searchFeeds(query, limit = 20) {
+        const q = (query || '').trim();
+        if (!q) return [];
+        const feeds = await AlgorithmRepository.model.findMany({
+            where: {
+                deletedAt: null,
+                isPublic: true,
+                OR: [
+                    { name: { contains: q, mode: 'insensitive' } },
+                    { description: { contains: q, mode: 'insensitive' } },
+                    { tags: { has: q } }
+                ]
+            },
+            include: {
+                user: { select: { uuid: true, username: true, identityDomain: true, fullName: true, avatar: true } }
+            },
+            orderBy: { updatedAt: 'desc' },
+            take: Number(limit) || 20
+        });
+
+        return feeds.map(feed => TransformUtils.formatAlgorithm(feed));
     }
 
     /**

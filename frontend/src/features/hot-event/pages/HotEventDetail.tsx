@@ -6,7 +6,6 @@ import { PostCard } from '@features/post';
 import { Post } from '@entities/post/model';
 import { EmptyState } from '@shared/ui';
 import { EMPTY_STATE_CODES } from '@constants/emptyStates';
-import { LoadingSpinner } from '@shared/ui';
 
 export interface HotEventTrendInfo {
     title: string;
@@ -27,18 +26,10 @@ const HotEventDetailContent: React.FC<HotEventDetailContentProps> = ({
     trend,
     posts,
     isLoading,
-    loadingLabel
+    loadingLabel: _loadingLabel
 }) => {
     const { t } = useTranslation();
     const navigate = useNavigate();
-
-    if (isLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[70vh] w-full">
-                <LoadingSpinner size="lg" label={loadingLabel} />
-            </div>
-        );
-    }
 
     return (
         <div className="pb-24">
@@ -86,7 +77,7 @@ const HotEventDetailContent: React.FC<HotEventDetailContentProps> = ({
                         <div className="py-24">
                             <EmptyState
                                 type={EMPTY_STATE_CODES.SEARCH_EMPTY}
-                                title={t('hot_event_detail.empty_posts')}
+                                title={isLoading ? 'Checking related posts...' : t('hot_event_detail.empty_posts')}
                                 description={t('hot_event_detail.empty_posts_desc')}
                                 action={{
                                     label: t('hot_event_detail.explore_other'),

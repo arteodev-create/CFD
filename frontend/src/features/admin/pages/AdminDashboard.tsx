@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ShieldCheck, Users, Database, FileText, Pulse } from '@phosphor-icons/react';
 import { AdminService } from '@services/admin.service';
-import { Button, LoadingSpinner } from '@shared/ui';
+import { Button, PageLoader } from '@shared/ui';
 
 const AdminDashboard: React.FC = () => {
   const [stats, setStats] = useState<any>(null);
@@ -51,9 +51,7 @@ const AdminDashboard: React.FC = () => {
 
       <main className="p-6">
         {loading ? (
-          <div className="flex min-h-[50vh] items-center justify-center">
-            <LoadingSpinner size="lg" label="Loading admin data..." />
-          </div>
+          <PageLoader className="min-h-[50vh]" />
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {cards.map((card) => {

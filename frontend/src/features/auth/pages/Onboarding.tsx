@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Helmet } from 'react-helmet-async';
+import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { Sparkle, CaretLeft } from '@phosphor-icons/react';
 import { useAuth } from '@entities/session/model';
@@ -10,6 +11,7 @@ import OnboardingFollows from '../ui/onboarding/OnboardingFollows';
 import { Button } from '@shared/ui';
 
 const Onboarding: React.FC = () => {
+    const { t } = useTranslation();
     const navigate = useNavigate();
     const { user } = useAuth();
     const [step, setStep] = useState(1);
@@ -31,18 +33,18 @@ const Onboarding: React.FC = () => {
 
     const getStepTitle = () => {
         switch (step) {
-            case 1: return 'Your identity';
-            case 2: return 'Profile photo';
-            case 3: return 'Discover people';
+            case 1: return t('auth.onboarding.identity_title');
+            case 2: return t('auth.onboarding.avatar_title');
+            case 3: return t('auth.onboarding.discover_title');
             default: return '';
         }
     };
 
     const getStepDesc = () => {
         switch (step) {
-            case 1: return 'Tell people who you are and what makes your presence on Arteo recognizable.';
-            case 2: return 'A clear image helps people recognize you across conversations and posts.';
-            case 3: return 'Follow a few people to start shaping your first Arteo feed.';
+            case 1: return t('auth.onboarding.identity_desc');
+            case 2: return t('auth.onboarding.avatar_desc');
+            case 3: return t('auth.onboarding.discover_desc');
             default: return '';
         }
     };
@@ -50,7 +52,7 @@ const Onboarding: React.FC = () => {
     return (
         <div className="min-h-screen bg-black flex items-center justify-center p-6 relative overflow-hidden">
             <Helmet>
-                <title>Complete profile | Arteo</title>
+                <title>{t('auth.onboarding.document_title')}</title>
             </Helmet>
 
             <div className="absolute inset-0 pointer-events-none opacity-20">
@@ -66,7 +68,7 @@ const Onboarding: React.FC = () => {
                         className="inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 text-zinc-400 rounded-[8px] text-[11px] font-black mb-2"
                     >
                         <Sparkle size={14} weight="bold" />
-                        Welcome {user?.username}
+                        {t('auth.onboarding.welcome_user', { username: user?.username })}
                     </motion.div>
                     <h1 className="text-[32px] md:text-[42px] font-black text-white leading-[1.1] tracking-tighter">
                         {getStepTitle()}
@@ -110,7 +112,7 @@ const Onboarding: React.FC = () => {
                                 className="flex items-center gap-2 text-zinc-500 hover:text-white font-black text-[11px]"
                             >
                                 <CaretLeft size={16} weight="bold" />
-                                Back
+                                {t('auth.back')}
                             </Button>
                         ) : (
                             <div />
@@ -134,7 +136,7 @@ const Onboarding: React.FC = () => {
                         onClick={() => navigate('/')}
                         className="text-zinc-600 hover:text-white font-black text-[12px]"
                     >
-                        Skip all
+                        {t('auth.onboarding.skip_all')}
                     </Button>
                 </div>
             </div>

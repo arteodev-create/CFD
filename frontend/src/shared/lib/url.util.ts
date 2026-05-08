@@ -5,7 +5,7 @@
 
 import client from '@shared/api/httpClient';
 
-const DEFAULT_API_URL = 'https://acs-production-3833.up.railway.app/api';
+const DEFAULT_API_URL = 'https://api.arteosocial.com/api';
 
 export const UrlUtil = {
   /**

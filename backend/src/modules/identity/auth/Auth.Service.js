@@ -6,12 +6,16 @@ const CacheService = require('../../../infra/cache/Cache.Service');
 const SupabaseAuth = require('../../../infra/security/SupabaseAuth.Provider');
 const { AuthorizationError, ErrorCodes } = require('../../../core/Errors');
 const TransformUtils = require('../../../utils/Transform.Utils');
-const { DEFAULT_DOMAIN, parseHandle, isEmail } = require('../IdentityHandle');
+const { DEFAULT_DOMAIN, buildHandle, isEmail, normalizeUsername } = require('../IdentityHandle');
 
 class AuthService {
-    async authenticate({ identifier, domain, credential, ip, ua }) {
-        const parsed = isEmail(identifier) ? null : parseHandle(identifier, domain || DEFAULT_DOMAIN);
-        const lookup = parsed ? `@${parsed.username}@${parsed.domain}` : identifier;
+    async authenticate({ identifier, credential, ip, ua }) {
+        if (isEmail(identifier) || !/^[a-zA-Z0-9_]{3,50}$/.test(String(identifier || '').trim().replace(/^@/, ''))) {
+            throw new AuthorizationError('Invalid username.', { code: ErrorCodes.AUTH_INVALID_CREDS });
+        }
+
+        const username = normalizeUsername(identifier);
+        const lookup = username ? buildHandle(username, DEFAULT_DOMAIN) : identifier;
         let user = await Repository.findByIdentifier(lookup);
         
         if (!user) {

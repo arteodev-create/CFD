@@ -37,6 +37,7 @@ interface ContentEditorProps {
     className?: string;
     minHeight?: string;
     showAvatar?: boolean;
+    draftKey?: string;
 }
 
 const ContentEditor: React.FC<ContentEditorProps> = ({
@@ -48,7 +49,8 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
     submitButtonLabel,
     className,
     minHeight = '100px',
-    showAvatar = true
+    showAvatar = true,
+    draftKey
 }) => {
     const { t } = useTranslation();
     const { user } = useAuth();
@@ -90,6 +92,22 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
     const emojiButtonRef = useRef<HTMLButtonElement>(null);
     const removedUrlRef = useRef<string | null>(null);
     const attemptedUrlsRef = useRef<Set<string>>(new Set());
+    const submitLockRef = useRef(false);
+
+    useEffect(() => {
+        if (!draftKey) return;
+        const saved = localStorage.getItem(draftKey);
+        if (saved && !initialValue) setContent(saved);
+    }, [draftKey, initialValue]);
+
+    useEffect(() => {
+        if (!draftKey) return;
+        const timer = window.setTimeout(() => {
+            if (content.trim()) localStorage.setItem(draftKey, content);
+            else localStorage.removeItem(draftKey);
+        }, 250);
+        return () => window.clearTimeout(timer);
+    }, [content, draftKey]);
 
     useEffect(() => {
         if (autoFocus && textareaRef.current) {
@@ -178,12 +196,14 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
         if (lastAtIndex !== -1) {
             const query = value.substring(lastAtIndex + 1, pos);
             if (!query.includes(' ')) {
-                setSuggestionQuery(query);
-                setShowSuggestions(true);
+                const trimmedQuery = query.trim();
+                setSuggestionQuery(trimmedQuery);
+                setShowSuggestions(trimmedQuery.length > 0);
                 return;
             }
         }
         setShowSuggestions(false);
+        setSuggestionQuery('');
     };
 
     const insertMention = (username: string) => {
@@ -289,6 +309,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
 
     const handleSubmit = async (e?: React.FormEvent) => {
         if (e) e.preventDefault();
+        if (submitLockRef.current || loading) return;
 
         if (!content.trim() && media.length === 0 && !showPollCreator && !selectedGif) return;
 
@@ -306,6 +327,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
             };
         }
 
+        submitLockRef.current = true;
         setLoading(true);
         try {
             await onSubmit({
@@ -317,6 +339,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
             });
             // Reset
             setContent('');
+            if (draftKey) localStorage.removeItem(draftKey);
             setMedia([]);
             setPreviews([]);
             setPollOptions(['', '']);
@@ -325,6 +348,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
         } catch (error) {
             console.error(error);
         } finally {
+            submitLockRef.current = false;
             setLoading(false);
         }
     };
@@ -451,12 +475,12 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
                             <input type="file" ref={fileInputRef} onChange={handleMediaChange} multiple accept="image/*,video/*" className="hidden" />
                             {!showPollCreator && (
                                 <>
-                                    <button type="button" onClick={() => fileInputRef.current?.click()} className="p-1.5 text-[var(--app-text-muted)] hover:text-[var(--app-accent)] rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors"><ImageIcon className="w-5 h-5" /></button>
-                                    <button type="button" onClick={() => setShowGifPicker(!showGifPicker)} className={`p-1.5 rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors ${showGifPicker ? 'text-[var(--app-accent)]' : 'text-[var(--app-text-muted)] hover:text-[var(--app-accent)]'}`}><Film className="w-5 h-5" /></button>
+                                    <button type="button" disabled={loading} onClick={() => fileInputRef.current?.click()} className="p-1.5 text-[var(--app-text-muted)] hover:text-[var(--app-accent)] rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors disabled:opacity-40"><ImageIcon className="w-5 h-5" /></button>
+                                    <button type="button" disabled={loading} onClick={() => setShowGifPicker(!showGifPicker)} className={`p-1.5 rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors disabled:opacity-40 ${showGifPicker ? 'text-[var(--app-accent)]' : 'text-[var(--app-text-muted)] hover:text-[var(--app-accent)]'}`}><Film className="w-5 h-5" /></button>
                                 </>
                             )}
                             <div className="relative">
-                                <button ref={emojiButtonRef} onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="p-1.5 text-[var(--app-text-muted)] hover:text-[var(--app-accent)] rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors"><Smile className="w-5 h-5" /></button>
+                                <button ref={emojiButtonRef} disabled={loading} onClick={() => setShowEmojiPicker(!showEmojiPicker)} className="p-1.5 text-[var(--app-text-muted)] hover:text-[var(--app-accent)] rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors disabled:opacity-40"><Smile className="w-5 h-5" /></button>
                                 {showEmojiPicker && (
                                     <>
                                         <div className="fixed inset-0 z-[120]" onClick={() => setShowEmojiPicker(false)} />
@@ -466,7 +490,7 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
                                     </>
                                 )}
                             </div>
-                            <button onClick={togglePollCreator} className={`p-1.5 rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors ${showPollCreator ? 'text-[var(--app-accent)]' : 'text-[var(--app-text-muted)] hover:text-[var(--app-accent)]'}`}><BarChart2 className="w-5 h-5" /></button>
+                            <button disabled={loading} onClick={togglePollCreator} className={`p-1.5 rounded-[8px] hover:bg-[var(--app-card-hover)] transition-colors disabled:opacity-40 ${showPollCreator ? 'text-[var(--app-accent)]' : 'text-[var(--app-text-muted)] hover:text-[var(--app-accent)]'}`}><BarChart2 className="w-5 h-5" /></button>
                         </div>
 
                         <div className="flex items-center gap-2">
@@ -599,4 +623,3 @@ const ContentEditor: React.FC<ContentEditorProps> = ({
 };
 
 export default ContentEditor;
-

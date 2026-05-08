@@ -1,6 +1,7 @@
 const CivicService = require('./Civic.Service');
 const AsyncHandler = require('../../middleware/AsyncHandler');
 const { BadRequestError } = require('../../core/Errors');
+const TransformUtils = require('../../utils/Transform.Utils');
 
 /**
  * [AIS] CivicController
@@ -34,7 +35,13 @@ class CivicController {
      */
     getRelationshipStatus = AsyncHandler(async (req, res) => {
         const { uuid } = req.params;
-        const followerId = req.user.uuid;
+        const followerId = req.user?.uuid;
+        if (!followerId) {
+            return res.status(200).json({
+                success: true,
+                data: { isFollowing: false }
+            });
+        }
 
         const isFollowing = await CivicService.isFollowing(followerId, uuid);
 
@@ -42,6 +49,16 @@ class CivicController {
             success: true,
             data: { isFollowing }
         });
+    });
+
+    listFollowers = AsyncHandler(async (req, res) => {
+        const users = await CivicService.listFollowers(req.params.uuid, req.user?.uuid, req.query.limit);
+        res.success({ users: users.map(user => TransformUtils.formatUser(user)) });
+    });
+
+    listFollowing = AsyncHandler(async (req, res) => {
+        const users = await CivicService.listFollowing(req.params.uuid, req.user?.uuid, req.query.limit);
+        res.success({ users: users.map(user => TransformUtils.formatUser(user)) });
     });
 
     /**
@@ -61,6 +78,36 @@ class CivicController {
             success: true,
             data: result
         });
+    });
+
+    reportPost = AsyncHandler(async (req, res) => {
+        const result = await CivicService.reportPost(req.user.uuid, req.params.postId, req.body.reason);
+        res.success(result, { message: 'Report submitted.' });
+    });
+
+    blockUser = AsyncHandler(async (req, res) => {
+        const result = await CivicService.blockUser(req.user.uuid, req.params.uuid);
+        res.success(result, { message: 'User blocked.' });
+    });
+
+    muteUser = AsyncHandler(async (req, res) => {
+        const result = await CivicService.muteUser(req.user.uuid, req.params.uuid);
+        res.success(result, { message: 'User muted.' });
+    });
+
+    hidePost = AsyncHandler(async (req, res) => {
+        const result = await CivicService.hidePost(req.user.uuid, req.params.postId, req.body.reason);
+        res.success(result, { message: 'Post hidden.' });
+    });
+
+    notInterested = AsyncHandler(async (req, res) => {
+        const result = await CivicService.markNotInterested(req.user.uuid, req.params.postId, req.body.reason);
+        res.success(result, { message: 'Feedback saved.' });
+    });
+
+    undoPostFeedback = AsyncHandler(async (req, res) => {
+        const result = await CivicService.undoPostFeedback(req.user.uuid, req.params.postId);
+        res.success(result, { message: 'Feedback undone.' });
     });
 }
 

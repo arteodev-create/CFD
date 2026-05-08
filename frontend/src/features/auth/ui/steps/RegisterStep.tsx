@@ -100,10 +100,10 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
                                     inputClassName="text-center"
                                 />
                                 {backendErrors?.username && (
-                                    <p className="absolute -bottom-6 left-0 right-0 text-center text-[10px] text-red-500 font-medium">Username can only contain letters, numbers, and underscores (_)</p>
+                                    <p className="absolute -bottom-6 left-0 right-0 text-center text-[10px] text-red-500 font-medium">{t('auth.errors.username_format')}</p>
                                 )}
                                 {data.username && data.username.length >= 3 && !/^[a-zA-Z0-9_]+$/.test(data.username) && (
-                                    <p className="absolute -bottom-6 left-0 right-0 text-center text-[10px] text-red-500 font-medium">Username can only contain letters, numbers, and underscores (_)</p>
+                                    <p className="absolute -bottom-6 left-0 right-0 text-center text-[10px] text-red-500 font-medium">{t('auth.errors.username_format')}</p>
                                 )}
                             </div>
                         </div>
@@ -223,15 +223,15 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
                     <div className="space-y-6">
                         <div className="p-8 rounded-[8px] border border-zinc-200 bg-zinc-50/70 space-y-6">
                             <div className="flex flex-col items-center gap-1">
-                                <span className="text-[11px] font-medium text-zinc-400">Username</span>
+                                <span className="text-[11px] font-medium text-zinc-400">{t('auth.username')}</span>
                                 <span className="text-[20px] font-medium text-black">@{data.username}</span>
                             </div>
                             <div className="flex flex-col items-center gap-1">
-                                <span className="text-[11px] font-medium text-zinc-400">Email</span>
+                                <span className="text-[11px] font-medium text-zinc-400">{t('auth.email')}</span>
                                 <span className="text-[15px] font-medium text-black truncate max-w-[280px]">{data.email}</span>
                             </div>
                             <div className="flex flex-col items-center gap-1">
-                                <span className="text-[11px] font-medium text-zinc-400">Server</span>
+                                <span className="text-[11px] font-medium text-zinc-400">{t('auth.network_label')}</span>
                                 <span className="text-[15px] font-medium text-black">arteosocial.com</span>
                             </div>
                         </div>
@@ -267,4 +267,3 @@ const RegisterStep: React.FC<RegisterStepProps> = ({
 
 
 export default RegisterStep;
-

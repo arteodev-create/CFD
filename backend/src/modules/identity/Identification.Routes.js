@@ -18,7 +18,7 @@ router.post('/refresh-token', IdentificationController.refresh);
 
 // Authenticated identity endpoints.
 router.get('/profile', authenticate, IdentificationController.getProfile);
-router.put('/profile', authenticate, Upload.uploadAvatar, IdentificationController.updateProfile);
+router.put('/profile', authenticate, Upload.uploadProfileMedia, IdentificationController.updateProfile);
 router.put('/rotate-credential', authenticate, IdentificationController.rotate);
 router.get('/sessions', authenticate, IdentificationController.getSessions);
 router.post('/sessions/revoke', authenticate, IdentificationController.revokeSession);

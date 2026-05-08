@@ -2,16 +2,17 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { Post } from '@entities/post/model';
 import { postApi } from '../api';
 import { useAuth } from '@entities/session/model';
-import { toast } from 'sonner';
 import ContentEditor, { ContentEditorData } from './ContentEditor';
-import { Avatar } from '@shared/ui';
+import { Avatar, FeedSkeleton } from '@shared/ui';
+import { socialToast } from '@shared/ui';
 import PostCard from './PostCard';
 import { Virtuoso } from 'react-virtuoso';
 import { useTranslation } from 'react-i18next';
-import { LoadingSpinner } from '@shared/ui';
+import { getPostErrorMessage } from '../lib/postErrorMessage';
 
 import { useModal } from '../../../contexts/ModalContext';
 import { MODAL_IDS } from '../../../constants/modalIds';
+import { useAuthRequiredModal } from '@features/auth';
 
 interface CommentSectionProps {
     postId: string;
@@ -36,26 +37,40 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
     const { user } = useAuth();
     const [comments, setComments] = useState<Post[]>([]);
     const [loading, setLoading] = useState(true);
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    const [isLoadingMore, setIsLoadingMore] = useState(false);
     const [replyingToId, setReplyingToId] = useState<string | null>(null);
     const { openModal } = useModal();
+    const openAuthRequiredModal = useAuthRequiredModal();
 
-    const fetchComments = useCallback(async () => {
+    const fetchComments = useCallback(async (nextPage = 1, append = false) => {
+        if (append) setIsLoadingMore(true);
+        else setLoading(true);
         try {
-            const { success, data } = await postApi.getComments(postId);
+            const { success, data } = await postApi.getComments(postId, { page: nextPage, limit: 20 });
             if (success && data) {
-                setComments(Array.isArray(data.comments) ? data.comments : []);
+                const nextComments = Array.isArray(data.comments) ? data.comments : [];
+                setComments(prev => append ? [...prev, ...nextComments] : nextComments);
+                const pagination = data.pagination;
+                const currentPage = Number(pagination?.page || nextPage);
+                const totalPages = Math.ceil(Number(pagination?.total || 0) / Number(pagination?.limit || 20));
+                setPage(currentPage);
+                setHasMore(currentPage < totalPages);
             } else {
-                setComments([]);
+                if (!append) setComments([]);
+                setHasMore(false);
             }
         } catch (error) {
             console.error('Failed to fetch comments:', error);
         } finally {
             setLoading(false);
+            setIsLoadingMore(false);
         }
     }, [postId]);
 
     useEffect(() => {
-        fetchComments();
+        fetchComments(1, false);
     }, [fetchComments]);
 
     // Flatten all threads into a single array for Virtuoso
@@ -66,10 +81,13 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
         // Ensure comments exists and is an array before iterating
         const commentList = Array.isArray(comments) ? comments : [];
 
-        // Sort: Pinned reply first, then by date (assuming comments are already sorted by date or we re-sort)
-        // Actually, we should just prioritize the pinned logic when pushing to roots
+        const byCreatedAt = (a: Post, b: Post) => {
+            const aTime = new Date(a.createdAt || 0).getTime();
+            const bTime = new Date(b.createdAt || 0).getTime();
+            return aTime - bTime;
+        };
 
-        let sortedComments = [...commentList];
+        let sortedComments = [...commentList].sort(byCreatedAt);
         if (pinnedReplyId) {
             const pinnedIndex = sortedComments.findIndex(c => c.uuid === pinnedReplyId);
             if (pinnedIndex > -1) {
@@ -98,7 +116,7 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
             if (replyingToId === root.uuid) {
                 threadNodes.push({ type: 'input', parentId: root.uuid });
             }
-            const replies = byParentId[root.uuid] || [];
+            const replies = (byParentId[root.uuid] || []).sort(byCreatedAt);
             replies.forEach(reply => {
                 threadNodes.push({ type: 'comment', data: reply });
                 if (replyingToId === reply.uuid) {
@@ -132,21 +150,41 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
         const content = editorData.content;
         if (!content.trim() && editorData.media.length === 0 && !editorData.gif && !editorData.poll) return;
 
+        const optimisticId = `optimistic-${Date.now()}`;
+        const optimisticComment = {
+            uuid: optimisticId,
+            userId: user?.uuid || '',
+            type: 'comment',
+            content,
+            visibility: 'public',
+            isEphemeral: false,
+            isEdited: false,
+            createdAt: new Date().toISOString(),
+            parentId: parentUuid || postId,
+            stats: { likeCount: 0, repostCount: 0, quoteCount: 0, replyCount: 0, bookmarkCount: 0, reactionCount: 0, viewCount: 0 },
+            media: [],
+            user
+        } as Post;
+
+        setComments(prev => [...(Array.isArray(prev) ? prev : []), optimisticComment]);
+
         try {
             const { success, data } = await postApi.createComment(postId, content, parentUuid, editorData.media, editorData.gif, editorData.poll, editorData.link_preview);
             if (success && data) {
                 const newComment = data.comment;
                 setComments(prev => {
                     const current = Array.isArray(prev) ? prev : [];
-                    return [...current, newComment];
+                    return current.map(comment => comment.uuid === optimisticId ? newComment : comment);
                 });
                 if (onCommentAdded) onCommentAdded();
                 setReplyingToId(null);
             }
         } catch (error: any) {
+            setComments(prev => (Array.isArray(prev) ? prev : []).filter(comment => comment.uuid !== optimisticId));
             console.error('Failed to post comment:', error);
-            const errorMessage = error.response?.data?.message || t('post.comment_error');
-            toast.error(errorMessage);
+            const errorMessage = getPostErrorMessage(error, t('post.comment_error') || 'Unable to send reply. Your draft is still here.');
+            socialToast.error(errorMessage);
+            throw error;
         }
     };
 
@@ -162,9 +200,7 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
         <div className="pt-0">
 
             {loading ? (
-                <div className="flex flex-col items-center justify-center py-12">
-                    <LoadingSpinner size="md" label="Loading comments..." />
-                </div>
+                <FeedSkeleton count={2} mediaEvery={0} />
             ) : (
                 <div className="space-y-0">
                     {flattenedNodes.length === 0 ? (
@@ -176,7 +212,7 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
                         <Virtuoso
                             useWindowScroll
                             data={flattenedNodes}
-                            increaseViewportBy={300}
+                            increaseViewportBy={900}
                             itemContent={(index, node) => {
                                 if (node.type === 'comment' && node.data) {
                                     return (
@@ -188,9 +224,19 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
                                                 isThreadEnd={node.isThreadEnd}
                                                 onDelete={handleDeleteComment}
                                                 onQuote={() => {
+                                                    if (!user) {
+                                                        openAuthRequiredModal();
+                                                        return;
+                                                    }
                                                     openModal(MODAL_IDS.CREATE_POST, { quotedPost: node.data });
                                                 }}
-                                                onReply={() => setReplyingToId(node.data!.uuid)}
+                                                onReply={() => {
+                                                    if (!user) {
+                                                        openAuthRequiredModal();
+                                                        return;
+                                                    }
+                                                    setReplyingToId(node.data!.uuid);
+                                                }}
                                                 // Pin Props
                                                 isPinned={node.data.uuid === pinnedReplyId}
                                                 canPin={canPin && node.data.parentId === postId} // Only allow pinning top-level comments
@@ -233,6 +279,7 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
                                                         minHeight="60px"
                                                         className="!px-0"
                                                         showAvatar={false}
+                                                        draftKey={`arteo:comment-draft:${postId}:${node.parentId}`}
                                                     />
                                                 </div>
                                             </div>
@@ -242,6 +289,18 @@ const CommentSection: React.FC<CommentSectionProps> = ({ postId, pinnedReplyId, 
                                 return null;
                             }}
                         />
+                    )}
+                    {hasMore && (
+                        <div className="border-b border-[#eff3f4] px-6 py-4">
+                            <button
+                                type="button"
+                                onClick={() => fetchComments(page + 1, true)}
+                                disabled={isLoadingMore}
+                                className="h-10 rounded-full border border-[#cfd9de] px-5 text-[14px] font-bold text-[#0f1419] hover:bg-[#f7f9f9] disabled:opacity-60"
+                            >
+                                {isLoadingMore ? 'Loading...' : 'Load more replies'}
+                            </button>
+                        </div>
                     )}
                 </div>
             )}

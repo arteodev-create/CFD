@@ -8,7 +8,12 @@ import type { User } from '@entities/user/model';
  */
 export const SearchService = {
   searchUsers: async (query: string): Promise<ApiResponse<{ users: User[] }>> => {
-    const response = await client.get('/search/users', { params: { q: query } });
+    const normalizedQuery = query.trim();
+    if (!normalizedQuery) {
+      return { success: true, data: { users: [] } } as ApiResponse<{ users: User[] }>;
+    }
+
+    const response = await client.get('/search/users', { params: { q: normalizedQuery } });
     return response.data;
   },
 
@@ -50,4 +55,3 @@ export const SearchService = {
     return response.data;
   }
 };
-

@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X } from '@phosphor-icons/react';
 import { useAuth } from '@entities/session/model';
 import { IdentityService } from '../../../../services';
@@ -11,6 +12,7 @@ interface OnboardingAvatarProps {
 }
 
 const OnboardingAvatar: React.FC<OnboardingAvatarProps> = ({ onNext }) => {
+    const { t } = useTranslation();
     const { user, refreshUser } = useAuth();
     const [loading, setLoading] = useState(false);
     const [previewUrl, setPreviewUrl] = useState<string | null>(user?.avatar || null);
@@ -21,7 +23,7 @@ const OnboardingAvatar: React.FC<OnboardingAvatarProps> = ({ onNext }) => {
         const file = e.target.files?.[0];
         if (file) {
             if (file.size > 5 * 1024 * 1024) {
-                toast.error('Image is too large. Maximum size is 5MB.');
+                toast.error(t('auth.onboarding.avatar_too_large'));
                 return;
             }
             setSelectedFile(file);
@@ -45,7 +47,7 @@ const OnboardingAvatar: React.FC<OnboardingAvatarProps> = ({ onNext }) => {
             await refreshUser();
             onNext();
         } catch (error: any) {
-            toast.error(error?.response?.data?.message || 'Something went wrong.');
+            toast.error(error?.response?.data?.message || t('common.something_went_wrong'));
         } finally {
             setLoading(false);
         }
@@ -59,7 +61,7 @@ const OnboardingAvatar: React.FC<OnboardingAvatarProps> = ({ onNext }) => {
                     className={`w-44 h-44 rounded-[8px] border border-dashed border-zinc-800 bg-zinc-900/50 flex items-center justify-center overflow-hidden cursor-pointer transition-all hover:border-white/20 hover:bg-zinc-900 ${previewUrl ? 'border-solid border-zinc-700' : ''}`}
                 >
                     {previewUrl ? (
-                        <img src={previewUrl} alt="Avatar Preview" className="w-full h-full object-cover" />
+                        <img src={previewUrl} alt={t('auth.onboarding.avatar_preview_alt')} className="w-full h-full object-cover" />
                     ) : (
                         <Avatar seed={user?.uuid} username={user?.username} size={176} className="w-full h-full" />
                     )}
@@ -95,12 +97,12 @@ const OnboardingAvatar: React.FC<OnboardingAvatarProps> = ({ onNext }) => {
                     variant="primary"
                     className="w-full h-16 rounded-[8px] text-[15px] font-bold"
                 >
-                    {selectedFile ? 'Save and continue' : 'Skip this step'}
+                    {selectedFile ? t('auth.onboarding.save_and_continue') : t('auth.onboarding.skip_this_step')}
                 </Button>
 
                 {!selectedFile && (
                     <p className="text-center text-[12px] text-zinc-600 font-bold px-4 leading-relaxed">
-                        You can update your profile photo later from account settings.
+                        {t('auth.onboarding.avatar_later_desc')}
                     </p>
                 )}
             </div>

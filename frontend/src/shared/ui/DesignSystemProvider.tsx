@@ -19,6 +19,7 @@ interface DesignSystemContextType {
 }
 
 const DesignSystemContext = createContext<DesignSystemContextType | undefined>(undefined);
+const SITE_ICON_PATH = '/icon';
 
 export const useDesignSystem = () => {
     const context = useContext(DesignSystemContext);
@@ -67,7 +68,7 @@ export const DesignSystemProvider: React.FC<{ children: React.ReactNode }> = ({ 
             const existingIcons = document.querySelectorAll("link[rel*='icon']");
             existingIcons.forEach(link => head.removeChild(link));
 
-            const iconPath = `/icon/icon-${siteIcon}`;
+            const iconPath = SITE_ICON_PATH;
 
             const link = document.createElement('link');
             link.rel = 'shortcut icon';
@@ -95,7 +96,7 @@ export const DesignSystemProvider: React.FC<{ children: React.ReactNode }> = ({ 
             head.appendChild(apple);
 
             const existingManifest = document.querySelector("link[rel='manifest']");
-            if (existingManifest) head.removeChild(existingManifest);
+            if (existingManifest) existingManifest.setAttribute('href', '/manifest.json');
 
             const msConfig = document.querySelector("meta[name='msapplication-config']");
             if (msConfig) msConfig.setAttribute('content', `${iconPath}/browserconfig.xml`);
@@ -141,4 +142,3 @@ export const DesignSystemProvider: React.FC<{ children: React.ReactNode }> = ({ 
         </DesignSystemContext.Provider>
     );
 };
-

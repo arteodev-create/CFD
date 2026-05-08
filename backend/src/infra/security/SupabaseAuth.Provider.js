@@ -54,6 +54,11 @@ class SupabaseAuthProvider {
             throw new ConfigurationError('Supabase Auth is required for registration but is currently disabled.');
         }
 
+        const existingUser = await this.findUserByEmail(email);
+        if (existingUser?.id) {
+            return await this.reuseAuthUser(existingUser, { email, password, username, fullName, language });
+        }
+
         const { data, error } = await this.adminClient.auth.admin.createUser({
             email,
             password,
@@ -67,12 +72,64 @@ class SupabaseAuthProvider {
 
         if (error) {
             if (this._isAlreadyRegistered(error)) {
-                throw new ConflictError('Email đã tồn tại trong Supabase Auth.');
+                const duplicateUser = await this.findUserByEmail(email);
+                if (!duplicateUser?.id) {
+                    throw new ConflictError('Email already exists in Supabase Auth.');
+                }
+
+                return await this.reuseAuthUser(duplicateUser, { email, password, username, fullName, language });
             }
             throw new AppError(`Supabase register failed: ${error.message}`, 502, ErrorCodes.AUTH_USER_MIGRATED);
         }
 
         return data.user;
+    }
+
+    async reuseAuthUser(existingUser, { email, password, username, fullName, language }) {
+        Logger.warn('[SupabaseAuth] Reusing orphaned Supabase Auth user for local registration.', {
+            authUserId: existingUser.id,
+            email
+        });
+
+        const { data: updated, error } = await this.adminClient.auth.admin.updateUserById(existingUser.id, {
+            password,
+            email_confirm: false,
+            user_metadata: {
+                username,
+                full_name: fullName || username,
+                language
+            }
+        });
+
+        if (error) {
+            throw new AppError(`Supabase auth user resync failed: ${error.message}`, 502, ErrorCodes.AUTH_USER_MIGRATED);
+        }
+
+        return updated.user;
+    }
+
+    async findUserByEmail(email) {
+        if (!this.enabled || !email) return null;
+
+        const normalizedEmail = String(email).trim().toLowerCase();
+        let page = 1;
+        const perPage = 100;
+
+        while (page <= 10) {
+            const { data, error } = await this.adminClient.auth.admin.listUsers({ page, perPage });
+            if (error) {
+                Logger.warn('[SupabaseAuth] Failed to list users while resolving duplicate email.', { error: error.message });
+                return null;
+            }
+
+            const users = data?.users || [];
+            const found = users.find(user => String(user.email || '').trim().toLowerCase() === normalizedEmail);
+            if (found) return found;
+            if (users.length < perPage) return null;
+            page += 1;
+        }
+
+        return null;
     }
 
     async deleteUser(userId) {

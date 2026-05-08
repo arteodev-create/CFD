@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import VideoPlayer from './VideoPlayer';
+import { getImageUrl } from '@shared/lib';
 
 interface MediaGalleryProps {
     mediaUrls?: string[];
@@ -18,17 +19,63 @@ const isVideo = (url: string) => {
     return /\.(mp4|mov|avi|webm)$/i.test(url) || url.includes('video/upload');
 };
 
-const MediaItem = ({ url, index, className = "", style = {}, onClick, onRemove, preview }: {
+const resolveMediaUrl = (url: string | null | undefined) => {
+    if (!url) return null;
+    return getImageUrl(url) || url;
+};
+
+type MediaShape = 'narrow' | 'medium' | 'wide' | null;
+const mediaShapeCache = new Map<string, MediaShape>();
+
+const getMediaShape = (width: number, height: number): Exclude<MediaShape, null> => {
+    const ratio = width / Math.max(1, height);
+    if (ratio < 0.9) return 'narrow';
+    if (ratio < 1.55) return 'medium';
+    return 'wide';
+};
+
+const getSingleMediaLayout = (shape: MediaShape, video: boolean) => {
+    if (video) {
+        return {
+            outerClassName: 'w-full max-w-full',
+            frameClassName: 'aspect-video w-full'
+        };
+    }
+
+    if (shape === 'narrow') {
+        return {
+            outerClassName: 'w-full max-w-[360px]',
+            frameClassName: 'aspect-[4/5] w-full'
+        };
+    }
+
+    if (shape === 'medium') {
+        return {
+            outerClassName: 'w-full max-w-[520px]',
+            frameClassName: 'aspect-[4/3] w-full'
+        };
+    }
+
+    return {
+        outerClassName: 'w-full max-w-full',
+        frameClassName: 'aspect-[16/9] w-full'
+    };
+};
+
+const MediaItem = ({ url, index, className = "", style = {}, onClick, onRemove, preview, onImageLoad }: {
     url: string,
     index: number,
     className?: string,
     style?: React.CSSProperties,
     onClick: (index: number, e?: React.MouseEvent) => void,
     onRemove?: (index: number) => void,
-    preview: boolean
+    preview: boolean,
+    onImageLoad?: (width: number, height: number) => void
 }) => {
     const [isLoaded, setIsLoaded] = useState(false);
-    const video = isVideo(url);
+    const [hasError, setHasError] = useState(false);
+    const resolvedUrl = resolveMediaUrl(url) || url;
+    const video = isVideo(resolvedUrl);
     const defaultClassName = video ? "w-full h-full object-contain" : "w-full h-full object-cover";
     const finalClassName = className || defaultClassName;
 
@@ -38,20 +85,33 @@ const MediaItem = ({ url, index, className = "", style = {}, onClick, onRemove, 
             onClick={(e) => onClick(index, e)}
         >
             {video ? (
-                <VideoPlayer src={url} className={finalClassName} preview={preview} style={style} />
+                <VideoPlayer src={resolvedUrl} className={finalClassName} preview={preview} style={style} />
             ) : (
                 <>
-                    {!isLoaded && (
+                    {(!isLoaded || hasError) && (
                         <div className="absolute inset-0 flex items-center justify-center">
-                            <div className="w-full h-full bg-[var(--bg-secondary)]"></div>
+                            <div className="h-full w-full bg-[#f7f9f9]" />
+                            {hasError && (
+                                <div className="absolute inset-0 flex items-center justify-center px-4 text-center text-[12px] font-bold text-[#536471]">
+                                    Media unavailable
+                                </div>
+                            )}
                         </div>
                     )}
                     <img
-                        src={url}
+                        src={resolvedUrl}
                         alt=""
-                        className={`${finalClassName} ${isLoaded ? 'opacity-100' : 'opacity-0'}`}
+                        className={`${finalClassName} ${isLoaded && !hasError ? 'opacity-100' : 'opacity-0'}`}
                         style={style}
-                        onLoad={() => setIsLoaded(true)}
+                        onLoad={(event) => {
+                            setIsLoaded(true);
+                            setHasError(false);
+                            onImageLoad?.(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight);
+                        }}
+                        onError={() => {
+                            setIsLoaded(false);
+                            setHasError(true);
+                        }}
                     />
                 </>
             )}
@@ -79,8 +139,11 @@ const MediaGallery: React.FC<MediaGalleryProps> = ({
     preview = false,
     maxHeight = '450px'
 }) => {
-    const allMedia = [...mediaUrls];
-    if (gifUrl) allMedia.push(gifUrl);
+    const allMedia = [...mediaUrls, gifUrl].filter((url): url is string => Boolean(resolveMediaUrl(url)));
+    const firstMedia = allMedia[0];
+    const [singleMediaShape, setSingleMediaShape] = useState<MediaShape>(() => (
+        firstMedia ? mediaShapeCache.get(firstMedia) || null : null
+    ));
 
     if (allMedia.length === 0) return null;
 
@@ -93,34 +156,46 @@ const MediaGallery: React.FC<MediaGalleryProps> = ({
 
     return (
         <div className="w-full h-full overflow-hidden">
-            {allMedia.length === 1 && (
+            {allMedia.length === 1 && (() => {
+                const video = isVideo(allMedia[0]);
+                const layout = getSingleMediaLayout(singleMediaShape, video);
+
+                return (
                 <div className="relative w-full flex justify-start">
                     <div 
-                        className="relative overflow-hidden cursor-pointer group border border-black"
-                        style={{ maxHeight, width: 'auto', maxWidth: '100%' }}
+                        className={`relative overflow-hidden cursor-pointer group border border-[#cfd9de] rounded-2xl bg-[#f7f9f9] ${layout.outerClassName}`}
+                        style={{ maxHeight }}
                     >
-                        <MediaItem 
-                            url={allMedia[0]} 
-                            index={0} 
-                            className="w-auto h-auto max-w-full object-contain" 
-                            style={{ maxHeight, display: 'block' }} 
-                            onClick={handleMediaClick} 
-                            onRemove={onRemove} 
-                            preview={preview} 
-                        />
+                        <div className={layout.frameClassName}>
+                            <MediaItem
+                                url={allMedia[0]}
+                                index={0}
+                                className="w-full h-full object-cover"
+                                style={{ display: 'block' }}
+                                onClick={handleMediaClick}
+                                onRemove={onRemove}
+                                preview={preview}
+                                onImageLoad={(width, height) => {
+                                    const shape = getMediaShape(width, height);
+                                    mediaShapeCache.set(allMedia[0], shape);
+                                    setSingleMediaShape(shape);
+                                }}
+                            />
+                        </div>
                     </div>
                 </div>
-            )}
+                );
+            })()}
 
             {allMedia.length === 2 && (
-                <div className="grid grid-cols-2 gap-1 h-[320px] overflow-hidden border border-black shadow-none">
+                <div className="grid grid-cols-2 gap-1 h-[320px] overflow-hidden border border-[#cfd9de] rounded-2xl shadow-none">
                     <MediaItem url={allMedia[0]} index={0} onClick={handleMediaClick} onRemove={onRemove} preview={preview} className="w-full h-full object-cover" />
                     <MediaItem url={allMedia[1]} index={1} onClick={handleMediaClick} onRemove={onRemove} preview={preview} className="w-full h-full object-cover" />
                 </div>
             )}
 
             {allMedia.length === 3 && (
-                <div className="flex gap-1 w-full aspect-[3/2] overflow-hidden border border-black shadow-none">
+                <div className="flex gap-1 w-full aspect-[3/2] overflow-hidden border border-[#cfd9de] rounded-2xl shadow-none">
                     {/* Large preview on the left: 60% width, full height */}
                     <div className="basis-[60%] h-full">
                         <MediaItem url={allMedia[0]} index={0} onClick={handleMediaClick} onRemove={onRemove} preview={preview} className="w-full h-full object-cover" />
@@ -138,7 +213,7 @@ const MediaGallery: React.FC<MediaGalleryProps> = ({
             )}
 
             {allMedia.length >= 4 && (
-                <div className="grid grid-cols-2 grid-rows-2 gap-1 w-full aspect-square overflow-hidden border border-black shadow-none">
+                <div className="grid grid-cols-2 grid-rows-2 gap-1 w-full aspect-square overflow-hidden border border-[#cfd9de] rounded-2xl shadow-none">
                     <MediaItem url={allMedia[0]} index={0} onClick={handleMediaClick} onRemove={onRemove} preview={preview} className="w-full h-full object-cover" />
                     <MediaItem url={allMedia[1]} index={1} onClick={handleMediaClick} onRemove={onRemove} preview={preview} className="w-full h-full object-cover" />
                     <MediaItem url={allMedia[2]} index={2} onClick={handleMediaClick} onRemove={onRemove} preview={preview} className="w-full h-full object-cover" />

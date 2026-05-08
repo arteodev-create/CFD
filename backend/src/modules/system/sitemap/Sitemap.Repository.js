@@ -55,6 +55,7 @@ class SitemapRepository {
             },
             select: {
                 uuid: true,
+                name: true,
                 updatedAt: true
             },
             take: limit,

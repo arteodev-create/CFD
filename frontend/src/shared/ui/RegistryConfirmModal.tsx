@@ -58,22 +58,24 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
 
     return (
         <div
-            className="fixed inset-0 flex items-center justify-center px-4 pointer-events-auto"
+            className="fixed inset-0 flex items-center justify-center px-1.5 pointer-events-auto"
             style={{ zIndex }}
         >
             <div
                 onClick={onClose}
-                className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+                className="absolute inset-0 bg-black/35"
             />
 
-            <div className="relative w-full max-w-[320px] bg-[var(--bg-primary)] rounded-[8px] overflow-hidden shadow-none border border-black">
-                <div className="p-8 pb-6 flex flex-col items-center text-center">
-                    <h2 className="text-[18px] font-bold text-[var(--text-primary)] tracking-tight mb-2 leading-tight">
+            <div className="relative w-full max-w-[360px] overflow-hidden rounded-[6px] border border-[#d1d9e0] bg-white shadow-2xl">
+                <div className="flex flex-col items-start border-b border-[#eff3f4] px-6 py-6 text-left">
+                    <h2 className="text-[18px] font-black leading-tight tracking-tight text-[#0f1419]">
                         {title}
                     </h2>
-                    <p className="text-[14px] font-medium text-[var(--text-muted)] leading-relaxed px-2">
-                        {description}
-                    </p>
+                    {description && (
+                        <p className="mt-2 max-w-[300px] text-[14px] font-bold leading-relaxed text-[#536471]">
+                            {description}
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex flex-col">
@@ -86,15 +88,21 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
                                 onClose();
                             }}
                             className={cn(
-                                "w-full py-4 text-[16px] border-t border-[var(--border-primary)] transition-colors flex items-center justify-center active:bg-[var(--bg-secondary)]/50 hover:bg-[var(--bg-secondary)]/30",
+                                "flex min-h-[54px] w-full items-center border-b border-[#eff3f4] px-5 text-left text-[15px] transition-colors hover:bg-[#f7f9f9] active:bg-[#eff3f4]",
                                 action.variant === 'danger' ? 'text-rose-500 font-bold' :
-                                action.variant === 'primary' ? 'text-[var(--text-primary)] font-bold' :
-                                'text-[var(--text-muted)] font-bold'
+                                action.variant === 'primary' ? 'text-[#0f1419] font-bold' :
+                                'text-[#536471] font-bold'
                             )}
                         >
                             {action.label}
                         </button>
                     ))}
+                    <button
+                        onClick={handleCancel}
+                        className="flex min-h-[54px] w-full items-center px-5 text-left text-[15px] font-bold text-[#536471] transition-colors hover:bg-[#f7f9f9] active:bg-[#eff3f4]"
+                    >
+                        {cancelText}
+                    </button>
                 </div>
             </div>
         </div>

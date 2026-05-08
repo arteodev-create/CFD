@@ -40,6 +40,10 @@ class SocketListeners {
             SocketService.emitToOthers(payload.userId, 'post_commented', payload);
         });
 
+        eventEmitter.on('user_mentioned', (payload) => {
+            SocketService.emitToUser(payload.mentionedUserId, 'user_mentioned', payload);
+        });
+
         // Lắng nghe sự kiện Xóa bài viết
         eventEmitter.on(EVENTS.POST.DELETED, (payload) => {
             SocketService.emitToAll('post_deleted', payload);

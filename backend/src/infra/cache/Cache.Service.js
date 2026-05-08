@@ -50,9 +50,11 @@ class CacheService {
         const parts = [
             `user:${userId || 'guest'}`,
             `algo:${options.algorithmId || 'default'}`,
+            `sig:${options.algorithmSignature || 'none'}`,
             `scope:${options.scope || 'discovery'}`,
             `page:${options.page}`,
-            `limit:${options.limit}`
+            `limit:${options.limit}`,
+            `refresh:${options.refresh || 'none'}`
         ];
         return `feed:${parts.join(':')}`;
     }

@@ -75,7 +75,7 @@ class PollRepository extends BaseRepository {
 
             if (existingVote) {
                 if (existingVote.optionUuid === optionUuid) {
-                    throw AppError.badRequest('Identity has already registered a vote for this specific option.');
+                    return option;
                 }
                 
                 await tx.pollOption.update({

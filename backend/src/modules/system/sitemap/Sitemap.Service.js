@@ -1,6 +1,5 @@
 const SitemapRepository = require('./Sitemap.Repository');
 const { config } = require('../../../config');
-const StringUtils = require('../../../utils/String.Utils');
 const { encodePostRouteId } = require('../../../utils/PostRouteId');
 
 const escapeXml = (value = '') => String(value)
@@ -25,13 +24,12 @@ class SitemapService {
 
         // Get active users (profiles)
         const users = await SitemapRepository.getActiveUsers(5000);
-        const algorithms = await SitemapRepository.getPublicAlgorithms(5000);
 
         let xml = `<?xml version="1.0" encoding="UTF-8"?>\n`;
         xml += `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n`;
 
         // Static routes
-        const staticRoutes = ['/', '/about', '/privacy', '/terms', '/algorithms'];
+        const staticRoutes = ['/', '/home', '/about'];
         for (const route of staticRoutes) {
             xml += `  <url>\n`;
             xml += `    <loc>${escapeXml(`${baseUrl}${route}`)}</loc>\n`;
@@ -62,6 +60,30 @@ class SitemapService {
             }
             
             xml += `  </url>\n`;
+
+            if (user.avatar) {
+                xml += `  <url>\n`;
+                xml += `    <loc>${escapeXml(`${baseUrl}/${user.username}/photo`)}</loc>\n`;
+                xml += `    <lastmod>${user.updatedAt.toISOString()}</lastmod>\n`;
+                xml += `    <changefreq>weekly</changefreq>\n`;
+                xml += `    <priority>0.5</priority>\n`;
+                xml += `    <image:image>\n`;
+                xml += `      <image:loc>${escapeXml(user.avatar)}</image:loc>\n`;
+                xml += `    </image:image>\n`;
+                xml += `  </url>\n`;
+            }
+
+            if (user.coverPhoto) {
+                xml += `  <url>\n`;
+                xml += `    <loc>${escapeXml(`${baseUrl}/${user.username}/header_photo`)}</loc>\n`;
+                xml += `    <lastmod>${user.updatedAt.toISOString()}</lastmod>\n`;
+                xml += `    <changefreq>weekly</changefreq>\n`;
+                xml += `    <priority>0.5</priority>\n`;
+                xml += `    <image:image>\n`;
+                xml += `      <image:loc>${escapeXml(user.coverPhoto)}</image:loc>\n`;
+                xml += `    </image:image>\n`;
+                xml += `  </url>\n`;
+            }
         }
 
         // Dynamic posts
@@ -75,25 +97,29 @@ class SitemapService {
             xml += `    <priority>0.6</priority>\n`;
             
             // Post Images
+            const mediaPhotoUrls = [];
             if (post.media && post.media.length > 0) {
-                for (const m of post.media) {
+                for (const [index, m] of post.media.entries()) {
                     xml += `    <image:image>\n`;
                     xml += `      <image:loc>${escapeXml(m.url)}</image:loc>\n`;
                     xml += `    </image:image>\n`;
+                    mediaPhotoUrls.push({ index, url: m.url });
                 }
             }
             
             xml += `  </url>\n`;
-        }
 
-        for (const algorithm of algorithms) {
-            const slug = StringUtils.slugify(algorithm.name) || algorithm.uuid;
-            xml += `  <url>\n`;
-            xml += `    <loc>${escapeXml(`${baseUrl}/algorithms/${slug}`)}</loc>\n`;
-            xml += `    <lastmod>${algorithm.updatedAt.toISOString()}</lastmod>\n`;
-            xml += `    <changefreq>weekly</changefreq>\n`;
-            xml += `    <priority>0.7</priority>\n`;
-            xml += `  </url>\n`;
+            for (const media of mediaPhotoUrls) {
+                xml += `  <url>\n`;
+                xml += `    <loc>${escapeXml(`${baseUrl}/${username}/status/${postRouteId}/photo/${media.index + 1}`)}</loc>\n`;
+                xml += `    <lastmod>${post.updatedAt.toISOString()}</lastmod>\n`;
+                xml += `    <changefreq>weekly</changefreq>\n`;
+                xml += `    <priority>0.5</priority>\n`;
+                xml += `    <image:image>\n`;
+                xml += `      <image:loc>${escapeXml(media.url)}</image:loc>\n`;
+                xml += `    </image:image>\n`;
+                xml += `  </url>\n`;
+            }
         }
 
         xml += `</urlset>`;

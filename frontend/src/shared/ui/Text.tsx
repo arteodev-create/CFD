@@ -39,11 +39,11 @@ export const Text: React.FC<TextProps> = ({
     );
 
     const variants = {
-        h1: 'text-[28px] font-bold tracking-tighter leading-[0.95] font-display',
-        h2: 'text-[22px] font-bold tracking-tighter leading-tight font-display',
-        h3: 'text-[19px] font-bold tracking-tighter leading-tight font-display',
-        body: 'text-[15.5px] font-medium leading-relaxed font-readable',
-        caption: 'text-[14.5px] font-medium leading-snug font-readable',
+        h1: 'text-[28px] font-bold tracking-normal leading-[0.95] font-display',
+        h2: 'text-[22px] font-bold tracking-normal leading-tight font-display',
+        h3: 'text-[15px] font-bold tracking-normal leading-tight font-readable',
+        body: 'text-[15px] font-normal leading-relaxed font-readable',
+        caption: 'text-[15px] font-normal leading-snug font-readable',
         meta: 'text-[12px] font-semibold font-readable',
         small: 'text-[11px] font-medium font-readable'
     };
@@ -73,4 +73,3 @@ export const Text: React.FC<TextProps> = ({
         </Component>
     );
 };
-

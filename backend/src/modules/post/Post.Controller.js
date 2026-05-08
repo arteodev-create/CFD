@@ -1,6 +1,7 @@
 ﻿const AsyncHandler = require('../../middleware/AsyncHandler');
 const { NotFoundError } = require('../../core/Errors');
 const PostService = require('./Post.Service');
+const TopicClassifierService = require('./TopicClassifier.Service');
 const TransformUtils = require('../../utils/Transform.Utils');
 const Logger = require('../../infra/logging/Logger.Service');
 
@@ -130,6 +131,18 @@ class PostController {
         res.success({ uuid }, { message: 'BÃ i viáº¿t Ä‘Ã£ Ä‘Æ°á»£c gá»¡ bá» khá»i máº¡ng lÆ°á»›i.' });
     });
 
+    updatePost = AsyncHandler(async (req, res) => {
+        const uuid = await PostService.resolveId(req.params.uuid);
+        const post = await PostService.updatePost(uuid, req.user.uuid, req.body);
+        res.success({ post: TransformUtils.formatPost(post, req.user.uuid) }, { message: 'Post updated.' });
+    });
+
+    getEditHistory = AsyncHandler(async (req, res) => {
+        const uuid = await PostService.resolveId(req.params.uuid);
+        const history = await PostService.getEditHistory(uuid, req.user.uuid);
+        res.success({ history });
+    });
+
     /**
      * Interaction bridge: Repost/Undo.
      */
@@ -180,6 +193,22 @@ class PostController {
      */
     translate = AsyncHandler(async (req, res) => {
         res.error('TÃ­nh nÄƒng dá»‹ch thuáº­t AI hiá»‡n khÃ´ng kháº£ dá»¥ng trÃªn phiÃªn báº£n Arteo Majestic.', 410);
+    });
+
+    analyzeTopic = AsyncHandler(async (req, res) => {
+        const content = String(req.body?.content || '').trim();
+        const explicitTopic = typeof req.body?.topic === 'string' ? req.body.topic : undefined;
+        const result = await TopicClassifierService.resolveForPost(req.user.uuid, content, {
+            explicitTopic,
+            type: POST_TYPES.POST
+        });
+        const channelTopic = await TopicClassifierService.getChannelTopic(req.user.uuid);
+        res.success({
+            topic: result.topic,
+            topicId: result.topicId,
+            analysis: result.analysis,
+            channelTopic
+        });
     });
 
     /**

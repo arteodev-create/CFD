@@ -111,10 +111,42 @@ class AlgorithmRepository extends BaseRepository {
                 },
                 orderBy: { createdAt: 'desc' }
             });
-            return results.map(r => this._mapEntity(r));
+            return results
+                .map(r => this._mapEntity(r))
+                .sort((a, b) => {
+                    const aIsDefault = a?.name === 'Arteo White Box' ? 0 : 1;
+                    const bIsDefault = b?.name === 'Arteo White Box' ? 0 : 1;
+                    if (aIsDefault !== bIsDefault) return aIsDefault - bIsDefault;
+                    return new Date(b?.createdAt || 0).getTime() - new Date(a?.createdAt || 0).getTime();
+                });
         } catch (error) {
             // Passive fallback to empty collection to prevent HTTP 500
             return [];
+        }
+    }
+
+    /**
+     * Finds the official public algorithm used as the default Home install.
+     */
+    async findDefaultHomeSource() {
+        try {
+            const result = await this.model.findFirst({
+                where: {
+                    name: 'Arteo White Box',
+                    isPublic: true,
+                    deletedAt: null
+                },
+                include: {
+                    user: { select: this._userSelect }
+                },
+                orderBy: [
+                    { updatedAt: 'desc' },
+                    { createdAt: 'desc' }
+                ]
+            });
+            return this._mapEntity(result);
+        } catch (error) {
+            return null;
         }
     }
 

@@ -11,17 +11,17 @@
 
         /* Midnight Platinum v2.0 (Light) */
         --bg-primary: #ffffff;
-        --bg-secondary: #fafafa;
+        --bg-secondary: #ffffff;
         --text-primary: #000000;
         --text-secondary: #18181b;
-        --text-muted: #27272a;
-        --text-subtle: #3f3f46;
-        --text-placeholder: #52525b;
-        --border-primary: #d4d4d8;
+        --text-muted: #536471;
+        --text-subtle: #536471;
+        --text-placeholder: #536471;
+        --border-primary: #eff3f4;
         /* Sếp chốt: Zinc-300 đậm chất Platinum */
         --border-secondary: #e4e4e7;
-        --radius-main: 0px;
-        --radius-panel: 0px;
+        --radius-main: 16px;
+        --radius-panel: 16px;
         --surface-raised: #ffffff;
         --surface-muted: #f5f5f5;
         --arteo-shell-gap: 24px;
@@ -80,10 +80,10 @@
 
     body {
         height: 100%;
-        font-family: var(--font-main);
+        font-family: Inter, TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         font-size: 15px;
-        line-height: 1.6;
-        letter-spacing: -0.02em;
+        line-height: 1.4;
+        letter-spacing: 0;
         /* Tinh chỉnh khoảng cách chữ cho mượt hơn */
         -webkit-font-smoothing: antialiased;
         -moz-osx-smoothing: grayscale;
@@ -102,7 +102,7 @@
     h5,
     h6 {
         font-family: var(--font-display);
-        letter-spacing: -0.04em;
+        letter-spacing: 0;
         /* Chữ đậm thì khoảng cách hơi khít lại mới đẹp */
         font-weight: 800;
         /* Đậm chuẩn Majestic */
@@ -132,15 +132,18 @@
     }
 
     /* Surgical Focus Reset - Majestic Platinum Standard */
-    *:focus,
-    *:focus-visible,
-    *:active,
-    *[data-state="open"],
-    button:focus,
-    button:active {
-        outline: none !important;
-        outline-width: 0 !important;
-        box-shadow: none !important;
+*:focus,
+*:focus-visible,
+*:active,
+*[data-state="open"],
+button:focus,
+button:active,
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none !important;
+    outline-width: 0 !important;
+    box-shadow: none !important;
         --tw-ring-color: transparent !important;
         --tw-ring-width: 0px !important;
         --tw-ring-offset-width: 0px !important;
@@ -293,17 +296,64 @@ body.has-active-modal #root {
 
 /* sonner-toast Monochrome Standard */
 [data-sonner-toast] {
-    background-color: var(--bg-primary) !important;
-    border: 1px solid var(--border-primary) !important;
-    border-radius: 16px !important;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05) !important;
+    background-color: #000 !important;
+    border: 0 !important;
+    border-radius: 4px !important;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28) !important;
+    color: #fff !important;
+    min-height: 44px !important;
+    width: fit-content !important;
+    min-width: 0 !important;
+    max-width: calc(100vw - 32px) !important;
     padding: 12px 16px !important;
+    margin-left: auto !important;
+    margin-right: auto !important;
+}
+
+.arteo-social-toaster {
+    left: 50% !important;
+    right: auto !important;
+    width: max-content !important;
+    transform: none !important;
+    display: grid !important;
+    justify-items: center !important;
+    align-items: center !important;
+}
+
+@media (min-width: 1024px) {
+    .arteo-social-toaster {
+        /* Center of MainLayout feed: left gutter + 275px sidebar + 380px half-feed. */
+        left: calc((100vw - 1035px) / 2 + 655px) !important;
+    }
+}
+
+.arteo-social-toaster [data-sonner-toast] {
+    position: relative !important;
+    right: auto !important;
+    left: auto !important;
+    grid-area: 1 / 1 !important;
 }
 
 [data-sonner-toast] [data-title] {
-    color: var(--text-primary) !important;
-    font-weight: 600 !important;
+    color: #fff !important;
+    font-weight: 800 !important;
     font-size: 14px !important;
+    white-space: nowrap !important;
+}
+
+[data-sonner-toast] [data-description],
+[data-sonner-toast] [data-content],
+[data-sonner-toast] [data-icon],
+[data-sonner-toast] svg {
+    color: #fff !important;
+}
+
+[data-sonner-toast] [data-button] {
+    background: transparent !important;
+    color: #fff !important;
+    font-size: 14px !important;
+    font-weight: 800 !important;
+    padding: 0 4px !important;
 }
 
 /* Common Global Utilities */
@@ -442,21 +492,14 @@ a {
 }
 
 /* Arteo hardening: keep controls and popovers aligned with the current square language. */
-button,
 input,
 textarea,
 select,
-[role="button"],
 [role="menuitem"],
 [role="dialog"],
 [data-radix-popper-content-wrapper] > * {
     border-radius: var(--radius-panel) !important;
     box-shadow: none !important;
-}
-
-button.rounded-full,
-[role="button"].rounded-full {
-    border-radius: var(--radius-panel) !important;
 }
 
 .arteo-panel,
@@ -525,4 +568,25 @@ button.rounded-full,
 
 .animate-platinum-shine {
     animation: platinum-shine 2s infinite ease-in-out;
+}
+
+/* X-inspired Arteo refresh: soften legacy hard-black surfaces app-wide. */
+.border-black {
+    border-color: #eff3f4 !important;
+}
+
+.divide-black > :not([hidden]) ~ :not([hidden]) {
+    border-color: #eff3f4 !important;
+}
+
+.hover\:border-black:hover {
+    border-color: #cfd9de !important;
+}
+
+.bg-black {
+    background-color: #0f1419 !important;
+}
+
+.hover\:bg-black:hover {
+    background-color: #272c30 !important;
 }

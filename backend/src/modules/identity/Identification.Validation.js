@@ -1,9 +1,12 @@
 const { z } = require('zod');
-const { DEFAULT_DOMAIN } = require('./IdentityHandle');
+
+const usernameSchema = z.string()
+    .min(3, 'Username must be at least 3 characters')
+    .max(50, 'Username must be at most 50 characters')
+    .regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers, and underscores');
 
 const authenticateSchema = z.object({
-    identifier: z.string().min(1, 'Identifier is required'),
-    domain: z.string().min(1).max(255).optional(),
+    identifier: usernameSchema,
     credential: z.string().optional(),
     password: z.string().optional(),
     language: z.string().optional()
@@ -19,8 +22,7 @@ const authenticateSchema = z.object({
 });
 
 const establishSchema = z.object({
-    username: z.string().min(3, 'Username must be at least 3 characters').max(50),
-    domain: z.string().min(1).max(255).default(DEFAULT_DOMAIN).optional(),
+    username: usernameSchema,
     email: z.string().email('Invalid email'),
     credential: z.string().optional(),
     password: z.string().optional(),
@@ -65,9 +67,23 @@ const updateProfileSchema = z.object({
     bio: z.string().max(500, 'Bio is too long').optional().nullable(),
     location: z.string().max(100, 'Location is too long').optional().nullable(),
     avatar: z.string().optional().nullable(),
+    coverPhoto: z.string().optional().nullable(),
     website: z.string().max(255, 'Website is too long').optional().nullable(),
     headline: z.string().max(255, 'Headline is too long').optional().nullable(),
     pronouns: z.string().max(50, 'Pronouns are too long').optional().nullable(),
+    professionalCategory: z.string().max(100, 'Professional category is too long').optional().nullable(),
+    company: z.string().max(100, 'Company is too long').optional().nullable(),
+    githubHandle: z.string().max(100, 'GitHub handle is too long').optional().nullable(),
+    twitterHandle: z.string().max(100, 'X handle is too long').optional().nullable(),
+    instagramHandle: z.string().max(100, 'Instagram handle is too long').optional().nullable(),
+    facebookHandle: z.string().max(100, 'Facebook handle is too long').optional().nullable(),
+    linkedinHandle: z.string().max(100, 'LinkedIn handle is too long').optional().nullable(),
+    birthday: z.preprocess((value) => {
+        if (value === '' || value === null || value === undefined) return null;
+        return value;
+    }, z.string().datetime().or(z.string().date()).optional().nullable()),
+    skills: z.any().optional(),
+    isPrivate: z.union([z.boolean(), z.string().transform(value => value === 'true')]).optional(),
     socialLinks: z.any().optional()
 });
 

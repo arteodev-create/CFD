@@ -12,7 +12,7 @@ class SearchController {
      */
     searchAll = asyncHandler(async (req, res) => {
         const { q, type } = req.query;
-        const result = await SearchService.searchAll(q, { type });
+        const result = await SearchService.searchAll(q, { type, currentUserId: req.user?.uuid });
         res.success(result);
     });
 
@@ -21,7 +21,7 @@ class SearchController {
      */
     searchPosts = asyncHandler(async (req, res) => {
         const { q } = req.query;
-        const posts = await SearchService.searchPosts(q);
+        const posts = await SearchService.searchPosts(q, { currentUserId: req.user?.uuid });
         res.success({ posts });
     });
 
@@ -30,7 +30,7 @@ class SearchController {
      */
     searchUsers = asyncHandler(async (req, res) => {
         const { q } = req.query;
-        const users = await SearchService.searchUsers(q);
+        const users = await SearchService.searchUsers(q, { currentUserId: req.user?.uuid });
         res.success({ users });
     });
 

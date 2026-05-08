@@ -1,6 +1,12 @@
 export interface User {
   uuid: string;
   username: string;
+  identityDomain?: string;
+  domain?: string;
+  handle?: string;
+  actorUri?: string;
+  inboxUrl?: string;
+  outboxUrl?: string;
   email: string;
   fullName: string;
   bio?: string;
@@ -25,6 +31,11 @@ export interface User {
   location?: string;
   headline?: string;
   company?: string;
+  githubHandle?: string;
+  twitterHandle?: string;
+  instagramHandle?: string;
+  facebookHandle?: string;
+  linkedinHandle?: string;
   professionalCategory?: string;
   professionalMode?: boolean;
   skills?: string[];

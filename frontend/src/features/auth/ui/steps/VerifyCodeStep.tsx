@@ -38,7 +38,7 @@ const VerifyCodeStep: React.FC<VerifyCodeStepProps> = ({
                         <p className="text-[12px] font-medium text-zinc-400 px-1">{t('auth.verification_label')}</p>
                         <div className="px-8 py-4 rounded-[8px] border border-zinc-200 bg-transparent">
                             <p className="text-[13px] text-zinc-500 font-medium text-center">
-                                {t('auth.verify_sent_to')} <span className="text-black">{email}</span>
+                                {t('auth.verify_sent_to', { email })}
                             </p>
                         </div>
                     </div>

@@ -1,6 +1,7 @@
 import React, { ReactNode, useEffect } from 'react';
 import { useAuthStore } from './auth.store';
 import { IdentityService } from '@services/identity.service';
+import { disconnectSocket, initSocket } from '@services/socket';
 
 /**
  * useAuth Proxy Hook (ADS v1.1 Platinum)
@@ -75,6 +76,9 @@ export const useAuth = () => {
  * AuthProvider (Consolidated)
  */
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+    const token = useAuthStore((state) => state.token);
+    const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+
     useEffect(() => {
         const handleRefreshed = (e: any) => {
             const newToken = e.detail?.token;
@@ -86,6 +90,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         window.addEventListener('arteo-token-refreshed' as any, handleRefreshed);
         return () => window.removeEventListener('arteo-token-refreshed' as any, handleRefreshed);
     }, []);
+
+    useEffect(() => {
+        if (isAuthenticated && token) {
+            initSocket(token);
+            return;
+        }
+
+        disconnectSocket();
+    }, [isAuthenticated, token]);
 
     return <>{children}</>;
 };

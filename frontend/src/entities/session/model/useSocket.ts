@@ -10,25 +10,19 @@ export const useSocket = () => {
     const [socket, setSocket] = useState(getSocket());
 
     useEffect(() => {
-        // 1. Initial check: If socket exists, we're good
-        const currentSocket = getSocket();
-        if (currentSocket !== socket) {
-            setSocket(currentSocket);
-        }
-
-        // 2. Listen for initialization events from service layer
-        const handleSocketReady = () => {
-            console.log('[useSocket] Detecting global socket readiness signal...');
-            setSocket(getSocket());
+        const syncSocket = () => {
+            const currentSocket = getSocket();
+            setSocket((previousSocket) => previousSocket === currentSocket ? previousSocket : currentSocket);
         };
 
-        window.addEventListener('arteo-socket-ready', handleSocketReady);
+        syncSocket();
+
+        window.addEventListener('arteo-socket-ready', syncSocket);
 
         return () => {
-            window.removeEventListener('arteo-socket-ready', handleSocketReady);
+            window.removeEventListener('arteo-socket-ready', syncSocket);
         };
-    }, [socket]);
+    }, []);
 
     return socket;
 };
-

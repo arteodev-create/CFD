@@ -13,9 +13,7 @@ export const UtilService = {
   upload: async (file: File) => {
     const formData = new FormData();
     formData.append('image', file);
-    const response = await client.post('/utils/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    });
+    const response = await client.post('/utils/upload', formData);
     return response.data;
   },
 
@@ -24,4 +22,3 @@ export const UtilService = {
     return response.data;
   },
 };
-

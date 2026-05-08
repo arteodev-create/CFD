@@ -24,15 +24,24 @@ class UserTransform {
             pronouns: user.pronouns,
             socialLinks: user.socialLinks || {},
             professionalCategory: user.professionalCategory,
+            company: user.company,
+            githubHandle: user.githubHandle,
+            twitterHandle: user.twitterHandle,
+            instagramHandle: user.instagramHandle,
+            facebookHandle: user.facebookHandle,
+            linkedinHandle: user.linkedinHandle,
             skills: user.skills || [],
+            birthday: user.birthday,
             language: user.language || 'vi',
             isVerified: user.isVerified || false,
             isEmailVerified: user.emailVerified || false,
             isAdmin: user.isAdmin || false,
+            isPrivate: user.isPrivate || false,
             role: user.role || 'USER',
             followersCount: user._count?.followers || user.followersCount || 0,
             followingCount: user._count?.followings || user.followingCount || 0,
             postsCount: user._count?.posts || user.postsCount || 0,
+            isFollowing: Boolean(user.isFollowing),
             createdAt: user.createdAt,
             session: session ? this.formatSession(session) : undefined
         };
@@ -42,9 +51,12 @@ class UserTransform {
         if (!session) return null;
         return {
             uuid: session.uuid,
+            sessionId: session.sessionId,
             device: session.userAgent,
             ip: session.ipAddress,
             lastActive: session.lastActiveAt,
+            createdAt: session.createdAt,
+            isActive: session.isActive,
             isCurrent: session.isCurrent || false
         };
     }

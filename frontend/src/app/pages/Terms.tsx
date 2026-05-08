@@ -1,80 +1,57 @@
-import React, { useMemo } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { useTranslation } from 'react-i18next';
-import HelpCenterLayout from '@widgets/layout/HelpCenterLayout';
+import React from 'react';
+import SimpleInfoPage from './SimpleInfoPage';
 
-const Terms: React.FC = () => {
-  const { t } = useTranslation();
+const title = 'Terms of Service';
+const subtitle = 'These terms explain the basic rules for using Arteo Social, creating an account, posting content, and participating in feeds and communities.';
 
-  const sections = useMemo(() => [
-    { id: 'acceptance', title: t('terms_page.sections.acceptance.title') },
-    { id: 'account', title: t('terms_page.sections.account.title') },
-    { id: 'prohibited', title: t('terms_page.sections.prohibited.title') },
-    { id: 'contact', title: t('terms_page.sections.contact.title') },
-  ], [t]);
-
-  const contentKeys = ['acceptance', 'account', 'prohibited', 'contact'] as const;
-
-  return (
-    <HelpCenterLayout
-      pageTitle={t('terms_page.title')}
-      metaDescription={t('terms_page.subtitle')}
-      sections={sections}
-    >
-      <Helmet>
-        <title>{t('terms_page.title')} | Arteo</title>
-      </Helmet>
-
-      {/* Hero */}
-      <div className="mb-14 pb-14 border-b border-[var(--border-primary)]">
-        <h1 className="text-[32px] font-bold tracking-tighter text-[var(--text-primary)] leading-tight font-display mb-4">
-           {t('terms_page.title')}
-        </h1>
-        <p className="text-[16px] text-[var(--text-muted)] font-light leading-relaxed font-readable max-w-[520px]">
-          {t('terms_page.subtitle')}
-        </p>
-        <p className="mt-6 text-[11px] font-bold text-[var(--text-muted)] tracking-widest uppercase">
-          {t('terms_page.last_updated')}
-        </p>
-      </div>
-
-      {/* Sections */}
-      <div className="space-y-12">
-        {contentKeys.map((key) => (
-          <section key={key} id={key} className="scroll-mt-24">
-            <h2 className="text-[20px] font-bold text-[var(--text-primary)] mb-4 tracking-tight font-display">
-              {t(`terms_page.sections.${key}.title`)}
-            </h2>
-            <div className="space-y-4">
-              <p className="text-[15px] text-[var(--text-muted)] leading-relaxed font-light font-readable">
-                {t(`terms_page.sections.${key}.content`)}
-              </p>
-              
-              {/* Items List (if any) */}
-              {Array.isArray(t(`terms_page.sections.${key}.items`, { returnObjects: true })) && (
-                <ul className="space-y-2 pt-2">
-                  {(t(`terms_page.sections.${key}.items`, { returnObjects: true }) as string[]).map((item, i) => (
-                    <li key={i} className="flex items-start gap-3">
-                      <span className="mt-[8px] w-[4px] h-[4px] rounded-[8px] bg-zinc-300 dark:bg-zinc-700 flex-shrink-0" />
-                      <span className="text-[14px] text-[var(--text-muted)] leading-relaxed font-light font-readable">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      {/* Footer note */}
-      <div className="mt-16 pt-8 border-t border-[var(--border-primary)]">
-        <p className="text-[12px] text-[var(--text-muted)]">
-          {t('terms_page.footer_note')}
-        </p>
-      </div>
-    </HelpCenterLayout>
-  );
-};
+const Terms: React.FC = () => (
+  <SimpleInfoPage
+    title={title}
+    subtitle={subtitle}
+    eyebrow="Terms"
+    updatedAt="Last updated May 2026"
+    keywords="Arteo terms, Arteo Social terms of service, social network rules, user agreement"
+    jsonLd={{
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description: subtitle,
+      url: 'https://arteosocial.com/terms',
+      about: 'Terms of Service for Arteo Social'
+    }}
+    sections={[
+      {
+        id: 'acceptance',
+        title: 'Using Arteo',
+        content: 'By creating an account or using Arteo, you agree to use the service responsibly and follow the product rules, safety expectations, and account requirements described here.'
+      },
+      {
+        id: 'account',
+        title: 'Accounts',
+        content: 'You are responsible for the activity under your account. Use accurate registration information, keep your credentials secure, and review active sessions if account access looks unfamiliar.',
+        items: [
+          'Do not impersonate another person or organization',
+          'Do not sell or transfer access in a way that harms the platform',
+          'Keep recovery and verification information current'
+        ]
+      },
+      {
+        id: 'content',
+        title: 'Content and conduct',
+        content: 'You keep responsibility for what you post. Arteo may limit, remove, or reduce distribution of content that is illegal, abusive, spammy, deceptive, or harmful to platform integrity.'
+      },
+      {
+        id: 'platform',
+        title: 'Platform features',
+        content: 'Feeds, plugins, media, search, topic detection, and realtime features may change as Arteo improves. Some surfaces may be experimental and can be updated, paused, or removed.'
+      },
+      {
+        id: 'contact',
+        title: 'Questions',
+        content: 'For questions about these terms, contact Arteo through official support channels with your username and a clear description of the issue.'
+      }
+    ]}
+  />
+);
 
 export default Terms;
-

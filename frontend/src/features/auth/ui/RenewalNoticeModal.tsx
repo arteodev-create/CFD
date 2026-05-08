@@ -1,4 +1,5 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { BaseModal } from '@shared/ui';
 import { ShieldCheck, Info } from '@phosphor-icons/react';
 import { useModal } from '../../../contexts/ModalContext';
@@ -9,6 +10,7 @@ interface RenewalNoticeModalProps {
 }
 
 const RenewalNoticeModal: React.FC<RenewalNoticeModalProps> = ({ isOpen, onClose }) => {
+    const { t } = useTranslation();
     const { closeModal } = useModal();
 
     const handleConfirm = () => {
@@ -29,18 +31,18 @@ const RenewalNoticeModal: React.FC<RenewalNoticeModalProps> = ({ isOpen, onClose
                 </div>
 
                 <h3 className="text-[20px] font-bold text-black mb-3 tracking-tight">
-                    Session Extended For 30 Days
+                    {t('auth.renewal.title')}
                 </h3>
 
                 <p className="text-[14px] text-zinc-500 leading-relaxed mb-8">
-                    Arteo has renewed your session so your access stays uninterrupted for another 30 days.
+                    {t('auth.renewal.description')}
                 </p>
 
                 <div className="w-full p-4 bg-zinc-50 rounded-[8px] flex items-start gap-3 mb-8 text-left">
                     <Info size={20} weight="bold" className="text-zinc-400 mt-0.5 shrink-0" />
                     <p className="text-[12px] text-zinc-500">
-                        <span className="font-bold text-black block mb-1">Security note:</span>
-                        Only keep long-lived sessions enabled on devices you trust.
+                        <span className="font-bold text-black block mb-1">{t('auth.renewal.security_title')}</span>
+                        {t('auth.renewal.security_desc')}
                     </p>
                 </div>
 
@@ -48,7 +50,7 @@ const RenewalNoticeModal: React.FC<RenewalNoticeModalProps> = ({ isOpen, onClose
                     onClick={handleConfirm}
                     className="w-full py-4 bg-black text-white rounded-[8px] font-bold text-[14px] hover:bg-zinc-900 transition-all active:scale-95 shadow-none shadow-black/10"
                 >
-                    Confirm
+                    {t('common.confirm')}
                 </button>
             </div>
         </BaseModal>

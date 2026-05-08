@@ -13,10 +13,12 @@ import { enUS } from 'date-fns/locale';
 import { useTranslation } from 'react-i18next';
 import { useModal } from '../../../contexts/ModalContext';
 import { useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
 import { Post } from '@entities/post/model';
 import { MODAL_IDS } from '../../../constants/modalIds';
-import { queryKeys } from '@shared/lib';
+import { getPostRouteId, queryKeys } from '@shared/lib';
+import { socialToast } from '@shared/ui';
+import { useAuthStore } from '@entities/session/model';
+import { useAuthRequiredModal } from '@features/auth';
 
 interface SharedPostCardProps {
     postUuid: string;
@@ -26,6 +28,8 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
     const navigate = useNavigate();
     const { t } = useTranslation();
     const { openModal } = useModal();
+    const openAuthRequiredModal = useAuthRequiredModal();
+    const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
     const queryClient = useQueryClient();
 
     const [post, setPost] = useState<Post | null>(null);
@@ -91,6 +95,10 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
     const handleLike = async (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!post) return;
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         const newIsLiked = !isLiked;
         setIsLiked(newIsLiked);
         setLikeCount(prev => newIsLiked ? prev + 1 : prev - 1);
@@ -107,6 +115,10 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
     const handleRepost = async (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!post) return;
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         const newIsReposted = !isReposted;
         const previousIsReposted = isReposted;
         const previousCount = repostCount;
@@ -120,19 +132,27 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
         } catch (error) {
             setIsReposted(previousIsReposted);
             setRepostCount(previousCount);
-            toast.error(t('post.repost_error'));
+            socialToast.error(t('post.repost_error'));
         }
     };
 
     const handleReply = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!post) return;
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         openModal(MODAL_IDS.CREATE_POST, { parentPost: post });
     };
 
     const handleQuote = (e: React.MouseEvent) => {
         e.stopPropagation();
         if (!post) return;
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         setShowRepostMenu(false);
         openModal(MODAL_IDS.CREATE_POST, { quotedPost: post });
     };
@@ -152,7 +172,7 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
         <motion.div 
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            onClick={() => navigate(`/p/${post.uuid}`)}
+            onClick={() => navigate(`/${author?.username || 'post'}/status/${getPostRouteId(post.uuid, post.routeId, post.shortId)}`)}
             className="w-full max-w-[500px] cursor-pointer active:bg-[var(--bg-secondary)] transition-all group select-none relative z-[5] rounded-[var(--radius-main)]"
         >
             <div className="flex gap-4">
@@ -195,8 +215,8 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
                     )}
 
                     <div className="flex items-center gap-8 mt-2 relative">
-                        <button onClick={handleLike} className={`flex items-center gap-1.5 transition-all group active:scale-95 ${isLiked ? 'text-[var(--text-primary)] font-black' : 'text-[var(--text-muted)] active:text-[var(--text-primary)]'}`}>
-                            <Icons.Heart size={18} fill={isLiked ? "currentColor" : "none"} className={isLiked ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"} />
+                        <button onClick={handleLike} className={`flex items-center gap-1.5 rounded-full px-2 py-1 transition-all group active:scale-95 ${isLiked ? 'text-[#f91880] font-black' : 'text-[var(--text-muted)] hover:text-[#f91880]'}`}>
+                            <Icons.Heart size={18} fill={isLiked ? "currentColor" : "none"} className={isLiked ? "text-[#f91880]" : "text-current"} />
                             <span className="text-[13px] font-black">{likeCount || ''}</span>
                         </button>
 
@@ -205,7 +225,7 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
                                 <button 
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        toast.info('Reactions are in development');
+                                        socialToast.error('Reactions are not ready yet');
                                     }}
                                     className="text-[var(--text-muted)] active:text-[var(--text-primary)] active:bg-[var(--bg-secondary)] p-1.5 rounded-[8px] transition-all group active:scale-95"
                                 >
@@ -214,7 +234,7 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
                                 <button 
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        toast.info('Messages are in development');
+                                        socialToast.error('Messages are not ready yet');
                                     }}
                                     className="text-[var(--text-muted)] active:text-blue-500 active:bg-blue-500/10 p-1.5 rounded-[8px] transition-all group active:scale-95"
                                 >
@@ -223,14 +243,14 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
                             </>
                         ) : (
                             <>
-                                <button onClick={handleReply} className="flex items-center gap-1.5 text-[var(--text-muted)] active:text-[var(--text-primary)] transition-all group active:scale-95">
+                                <button onClick={handleReply} className="flex items-center gap-1.5 rounded-full px-2 py-1 text-[var(--text-muted)] hover:text-[#1d9bf0] transition-all group active:scale-95">
                                     <Icons.Reply size={18} />
                                     <span className="text-[13px] font-black">{post.stats?.replyCount || ''}</span>
                                 </button>
 
                                 <div className="relative">
-                                    <button onClick={(e) => { e.stopPropagation(); setShowRepostMenu(!showRepostMenu); }} className={`flex items-center gap-1.5 transition-all group active:scale-95 ${isReposted ? 'text-[var(--text-primary)] font-black' : 'text-[var(--text-muted)] active:text-[var(--text-primary)]'}`}>
-                                        <Icons.Repost size={18} className={isReposted ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"} />
+                                    <button onClick={(e) => { e.stopPropagation(); setShowRepostMenu(!showRepostMenu); }} className={`flex items-center gap-1.5 rounded-full px-2 py-1 transition-all group active:scale-95 ${isReposted ? 'text-[#00ba7c] font-black' : 'text-[var(--text-muted)] hover:text-[#00ba7c]'}`}>
+                                        <Icons.Repost size={18} className={isReposted ? "text-[#00ba7c]" : "text-current"} />
                                         <span className="text-[13px] font-black">{repostCount || ''}</span>
                                     </button>
                                     <AnimatePresence mode="wait">
@@ -243,13 +263,13 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
                                                     exit={{ opacity: 0, scale: 0.95, y: -10 }}
                                                     className="absolute left-0 bottom-full mb-3 z-[110] bg-[var(--bg-primary)] border border-[var(--border-primary)] rounded-[var(--radius-main)] shadow-none py-2 w-48 overflow-hidden"
                                                 >
-                                                    <button onClick={handleRepost} className="w-full px-4 py-3 text-left active:bg-[var(--bg-secondary)] flex items-center gap-3 text-[14px] font-extrabold text-[var(--text-primary)]">
-                                                        <Icons.Repost size={16} />
-                                                        {isReposted ? t('post.unrepost') : t('post.repost')}
+                                                    <button onClick={handleRepost} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-extrabold text-[var(--text-primary)] active:bg-[var(--bg-secondary)]">
+                                                        <span className={isReposted ? 'text-[#00ba7c]' : 'text-[#0f1419]'}>{isReposted ? t('post.unrepost') : t('post.repost')}</span>
+                                                        <Icons.Repost size={16} className={isReposted ? 'text-[#00ba7c]' : 'text-[#536471]'} />
                                                     </button>
-                                                    <button onClick={handleQuote} className="w-full px-4 py-3 text-left active:bg-[var(--bg-secondary)] flex items-center gap-3 text-[14px] font-extrabold text-[var(--text-primary)]">
-                                                        <Icons.Reply size={16} />
-                                                        {t('post.quote')}
+                                                    <button onClick={handleQuote} className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-[14px] font-extrabold text-[var(--text-primary)] active:bg-[var(--bg-secondary)]">
+                                                        <span className="text-[#0f1419]">{t('post.quote')}</span>
+                                                        <Icons.Quote size={16} className="text-[#536471]" />
                                                     </button>
                                                 </motion.div>
                                             </>
@@ -273,5 +293,3 @@ export const SharedPostCard: React.FC<SharedPostCardProps> = ({ postUuid }) => {
         </motion.div>
     );
 };
-
-

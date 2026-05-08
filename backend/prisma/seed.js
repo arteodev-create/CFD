@@ -380,21 +380,6 @@ const pluginSpecs = [
 
 const feedSpecs = [
   {
-    uuid: uuid('74000000', 1),
-    name: 'Community Pulse',
-    description: 'A living home feed: fresh posts, real replies, author diversity, and enough topic variety to feel social.',
-    tags: ['home', 'community', 'fresh'],
-    dependencies: [pluginSpecs[0], pluginSpecs[2]],
-    pipeline: [
-      `use ${pluginSpecs[0].uuid}:fresh_relevance()`,
-      `use ${pluginSpecs[0].uuid}:conversation_depth()`,
-      `use ${pluginSpecs[2].uuid}:author_diversity()`,
-      `use ${pluginSpecs[2].uuid}:topic_diversity()`,
-      'boost recent by 28',
-      'boost popular by 8'
-    ]
-  },
-  {
     uuid: uuid('74000000', 2),
     name: 'Music & Match Day',
     description: 'For people who want songs, shows, football training, and tactical notes in one active timeline.',

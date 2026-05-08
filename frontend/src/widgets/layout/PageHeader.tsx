@@ -36,7 +36,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
 
     return (
         <div className={cn(
-            "sticky top-0 z-[100] w-full bg-[var(--bg-primary)] border-b border-black",
+            "sticky top-0 z-[100] w-full border-b border-[#eff3f4] bg-white/90 backdrop-blur-md",
             className
         )}>
             <div
@@ -55,7 +55,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                         <button
                             onClick={handleBack}
                             className={cn(
-                                "h-9 w-9 -ml-2 active:bg-[var(--bg-secondary)] border border-transparent hover:border-black transition-colors cursor-pointer text-[var(--text-primary)] outline-none focus:ring-0 flex items-center justify-center",
+                                "flex h-9 w-9 -ml-2 items-center justify-center rounded-full text-[#0f1419] outline-none transition-colors hover:bg-[#eff3f4] focus:ring-0 active:bg-[#e7e7e8]",
                             )}
                         >
                             <ArrowLeft size={20} weight="bold" />
@@ -76,7 +76,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                         <h1
                             className={cn(
                                 "font-extrabold text-[var(--text-primary)] tracking-tight truncate leading-tight font-display transition-all duration-300 w-full",
-                                size === 'large' ? 'text-[22px]' : 'text-[17px]'
+                                size === 'large' ? 'text-[22px]' : 'text-[18px]'
                             )}
                         >
                             {title}

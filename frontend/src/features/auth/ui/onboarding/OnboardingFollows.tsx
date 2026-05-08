@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { UserPlus, UserCheck, Sparkle } from '@phosphor-icons/react';
 import { LoadingSpinner } from '@shared/ui';
 import { UserService, CivicService } from '../../../../services';
@@ -11,6 +12,7 @@ interface OnboardingFollowsProps {
 }
 
 const OnboardingFollows: React.FC<OnboardingFollowsProps> = ({ onNext }) => {
+    const { t } = useTranslation();
     const [suggestions, setSuggestions] = useState<User[]>([]);
     const [followingIds, setFollowingIds] = useState<Set<string>>(new Set());
     const [loading, setLoading] = useState(true);
@@ -49,7 +51,7 @@ const OnboardingFollows: React.FC<OnboardingFollowsProps> = ({ onNext }) => {
                 setFollowingIds(prev => new Set(prev).add(userId));
             }
         } catch (error) {
-            toast.error('Unable to update follow status.');
+            toast.error(t('auth.onboarding.follow_update_failed'));
         } finally {
             setActionLoading(null);
         }
@@ -67,7 +69,7 @@ const OnboardingFollows: React.FC<OnboardingFollowsProps> = ({ onNext }) => {
             await Promise.all(toFollow.map(u => CivicService.toggleFollow(u.uuid)));
             onNext();
         } catch (error) {
-            toast.error('Something went wrong.');
+            toast.error(t('common.something_went_wrong'));
             setLoading(false);
         }
     };
@@ -117,12 +119,12 @@ const OnboardingFollows: React.FC<OnboardingFollowsProps> = ({ onNext }) => {
                             ) : followingIds.has(user.uuid) ? (
                                 <div className="flex items-center gap-1.5">
                                     <UserCheck size={16} weight="bold" />
-                                    Following
+                                    {t('common.following')}
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-1.5">
                                     <UserPlus size={16} weight="bold" />
-                                    Follow
+                                    {t('common.follow')}
                                 </div>
                             )}
                         </button>
@@ -132,7 +134,7 @@ const OnboardingFollows: React.FC<OnboardingFollowsProps> = ({ onNext }) => {
                 {suggestions.length === 0 && (
                     <div className="text-center py-12 space-y-3">
                         <Sparkle size={44} weight="bold" className="mx-auto text-zinc-900" />
-                        <p className="text-zinc-600 text-[13px] font-bold">No new suggestions</p>
+                        <p className="text-zinc-600 text-[13px] font-bold">{t('auth.onboarding.no_suggestions')}</p>
                     </div>
                 )}
             </div>
@@ -145,7 +147,7 @@ const OnboardingFollows: React.FC<OnboardingFollowsProps> = ({ onNext }) => {
                     variant="primary"
                     className="w-full h-16 rounded-[8px] text-[15px] font-bold"
                 >
-                    {followingIds.size > 0 || suggestions.length === 0 ? 'Finish' : 'Follow all'}
+                    {followingIds.size > 0 || suggestions.length === 0 ? t('auth.onboarding.finish') : t('auth.onboarding.follow_all')}
                 </Button>
             </div>
         </div>

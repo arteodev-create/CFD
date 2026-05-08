@@ -92,6 +92,7 @@ class AlgorithmController {
      * Retrieves all algorithms owned by the current identity.
      */
     getUserAlgorithms = asyncHandler(async (req, res) => {
+        await AlgorithmService.ensureDefaultUserAlgorithm(req.user.uuid);
         const algorithms = await AlgorithmRepository.findAllByUser(req.user.uuid);
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
         res.success(algorithms.map(a => TransformUtils.formatAlgorithm(a)));
@@ -109,6 +110,7 @@ class AlgorithmController {
      * Retrieves the feed currently used to rank Home.
      */
     getActiveAlgorithm = asyncHandler(async (req, res) => {
+        await AlgorithmService.ensureDefaultUserAlgorithm(req.user.uuid);
         const algorithm = await AlgorithmRepository.findActiveDetailed(req.user.uuid);
         res.success(algorithm ? TransformUtils.formatAlgorithm(algorithm) : null);
     });

@@ -1,4 +1,5 @@
 import React from 'react';
+import { getExternalRedirectUrl } from '@shared/lib';
 
 interface LinkPreviewData {
     title: string;
@@ -18,7 +19,7 @@ const LinkPreview: React.FC<LinkPreviewProps> = ({ preview, compact = false }) =
 
     const handleClick = (e: React.MouseEvent) => {
         e.stopPropagation();
-        window.open(url, '_blank', 'noopener,noreferrer');
+        window.open(getExternalRedirectUrl(url), '_blank', 'noopener,noreferrer');
     };
 
     const getHostname = (url: string) => {
@@ -90,4 +91,3 @@ const LinkPreview: React.FC<LinkPreviewProps> = ({ preview, compact = false }) =
 };
 
 export default LinkPreview;
-

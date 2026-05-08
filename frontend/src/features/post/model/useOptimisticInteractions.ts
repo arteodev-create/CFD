@@ -12,8 +12,6 @@ export const useOptimisticInteractions = () => {
     const queryClient = useQueryClient();
 
     const invalidatePostState = (uuid?: string) => {
-        queryClient.invalidateQueries({ queryKey: queryKeys.feed });
-        queryClient.invalidateQueries({ queryKey: queryKeys.userPosts });
         if (uuid) queryClient.invalidateQueries({ queryKey: queryKeys.post(uuid) });
     };
 

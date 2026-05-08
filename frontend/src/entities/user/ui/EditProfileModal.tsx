@@ -1,19 +1,18 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'framer-motion';
-import { 
-    X, 
-    Camera, 
+import {
+    Camera,
+    LinkSimple,
     MapPin,
+    TextAlignLeft,
+    User as UserIcon,
+    X
 } from '@phosphor-icons/react';
-import { Avatar } from '@shared/ui';
+import { useAuth } from '@entities/session/model';
 import { User } from '@entities/user/model';
 import { identityApi } from '@entities/user/api';
-import { useAuth } from '@entities/session/model';
-import { getImageUrl } from '@shared/lib';
-import { toast } from 'sonner';
-import { useTranslation } from 'react-i18next';
-import { BaseModal } from '@shared/ui';
-import { LocationPicker, type LocationResult } from '@shared/ui';
+import { formatIdentityHandle, getImageUrl } from '@shared/lib';
+import { Avatar, BaseModal, LocationPicker, socialToast, type LocationResult } from '@shared/ui';
 
 interface EditProfileModalProps {
     isOpen: boolean;
@@ -24,62 +23,89 @@ interface EditProfileModalProps {
 }
 
 const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onClose, user, onUpdate, zIndex }) => {
-    const { t } = useTranslation();
     const { updateUser } = useAuth();
-    const [loading, setLoading] = useState(false);
-    
     const avatarInputRef = useRef<HTMLInputElement>(null);
-
+    const coverInputRef = useRef<HTMLInputElement>(null);
+    const [loading, setLoading] = useState(false);
+    const [avatarFile, setAvatarFile] = useState<File | null>(null);
+    const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+    const [coverFile, setCoverFile] = useState<File | null>(null);
+    const [coverPreview, setCoverPreview] = useState<string | null>(null);
+    const [locationResults, setLocationResults] = useState<LocationResult[]>([]);
+    const [showLocationResults, setShowLocationResults] = useState(false);
     const [formData, setFormData] = useState({
         fullName: '',
         bio: '',
         website: '',
         location: '',
         headline: '',
-        company: '',
-        isPrivate: false,
     });
 
-    const [avatarFile, setAvatarFile] = useState<File | null>(null);
-    const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
-    
-    // Location Pro States
-    const [locationResults, setLocationResults] = useState<LocationResult[]>([]);
-    const [showLocationResults, setShowLocationResults] = useState(false);
-
     useEffect(() => {
-        if (isOpen && user) {
-            setFormData({
-                fullName: user.fullName || '',
-                bio: user.bio || '',
-                website: user.website || '',
-                location: user.location || '',
-                headline: user.headline || '',
-                company: user.company || '',
-                isPrivate: !!user.isPrivate,
-            });
-            setAvatarPreview(getImageUrl(user.avatar));
-        }
+        if (!isOpen || !user) return;
+        setLoading(false);
+        setFormData({
+            fullName: user.fullName || '',
+            bio: user.bio || '',
+            website: user.website || '',
+            location: user.location || '',
+            headline: user.headline || '',
+        });
+        setAvatarFile(null);
+        setAvatarPreview(getImageUrl(user.avatar));
+        setCoverFile(null);
+        setCoverPreview(getImageUrl(user.coverPhoto));
     }, [isOpen, user]);
 
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-        const target = e.target;
-        const name = target.name;
-        const value = target.type === 'checkbox' ? (target as HTMLInputElement).checked : target.value;
+    useEffect(() => {
+        if (!isOpen) {
+            setLoading(false);
+            setShowLocationResults(false);
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
+        return () => {
+            if (avatarPreview?.startsWith('blob:')) {
+                URL.revokeObjectURL(avatarPreview);
+            }
+            if (coverPreview?.startsWith('blob:')) {
+                URL.revokeObjectURL(coverPreview);
+            }
+        };
+    }, [avatarPreview, coverPreview]);
+
+    const handleInputChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = event.target;
         setFormData(prev => ({ ...prev, [name]: value }));
     };
 
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const preview = URL.createObjectURL(file);
-            setAvatarFile(file);
-            setAvatarPreview(preview);
+    const handleAvatarChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (avatarPreview?.startsWith('blob:')) {
+            URL.revokeObjectURL(avatarPreview);
         }
+
+        setAvatarFile(file);
+        setAvatarPreview(URL.createObjectURL(file));
     };
 
-    const handleLocationSelect = (res: LocationResult | null) => {
-        setFormData(prev => ({ ...prev, location: res ? res.shortName : '' }));
+    const handleCoverChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        if (coverPreview?.startsWith('blob:')) {
+            URL.revokeObjectURL(coverPreview);
+        }
+
+        setCoverFile(file);
+        setCoverPreview(URL.createObjectURL(file));
+    };
+
+    const handleLocationSelect = (result: LocationResult | null) => {
+        setFormData(prev => ({ ...prev, location: result ? result.shortName : '' }));
         setShowLocationResults(false);
     };
 
@@ -90,19 +116,34 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onClose, us
 
     const handleSubmit = async () => {
         if (loading) return;
+        if (formData.fullName.trim().length < 2) {
+            socialToast.error('Name must be at least 2 characters');
+            return;
+        }
+
+        const savingToastId = socialToast.profileSaving();
         setLoading(true);
+        onClose();
+
         try {
-            const payload: any = { ...formData, avatar: avatarFile || undefined };
-            const { success, data } = await identityApi.updateProfile(payload);
-            if (success && data) {
-                toast.success('Arteo identity synchronized.');
-                const updatedUser = (data as any).user || (data as User);
-                updateUser(updatedUser);
-                onUpdate(updatedUser);
-                onClose();
+            const payload = {
+                ...formData,
+                avatar: avatarFile || undefined,
+                coverPhoto: coverFile || undefined,
+            };
+            const response = await identityApi.updateProfile(payload);
+            if (!response.success || !response.data) {
+                throw new Error(response.message || 'Update failed');
             }
+
+            const updatedUser = (response.data as any).user || (response.data as User);
+            updateUser(updatedUser);
+            onUpdate(updatedUser);
+            socialToast.profileUpdated(savingToastId);
         } catch (error) {
-            toast.error('System identity error.');
+            const responseData = (error as any)?.response?.data;
+            const message = responseData?.message || responseData?.error?.message || 'Could not update profile';
+            socialToast.profileUpdateFailed(message, savingToastId);
         } finally {
             setLoading(false);
         }
@@ -119,157 +160,189 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onClose, us
             closeOnOutsideClick={!loading}
             backdropStyle="dim"
             animationType="fadeScale"
-            className="flex flex-col overflow-hidden h-fit max-h-[90vh]"
+            className="flex max-h-[92vh] flex-col overflow-hidden rounded-[16px] bg-white text-[#0f1419]"
         >
-            {/* Pro Header - Identical to CreatePostModal Vibe */}
-            <div className="flex items-center justify-between px-8 py-5 border-b-2 border-[var(--border-primary)] bg-[var(--bg-primary)] sticky top-0 z-50">
-                <div className="flex items-center gap-4">
-                    <button 
+            <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#eff3f4] bg-white/95 px-4 backdrop-blur-md">
+                <div className="flex min-w-0 items-center gap-5">
+                    <button
+                        type="button"
                         onClick={onClose}
-                        className="p-1 hover:bg-[var(--bg-secondary)] rounded-[8px] transition-all active:scale-90"
+                        disabled={loading}
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-[#0f1419] transition-colors hover:bg-[#eff3f4] disabled:opacity-50"
+                        title="Close"
                     >
-                        <X size={24} weight="bold" className="text-[var(--text-primary)]" />
+                        <X size={22} weight="bold" />
                     </button>
-                    <span className="text-[17px] font-bold tracking-tight">{t('edit_profile.title')}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <div className="px-3 py-1 bg-[var(--bg-secondary)] rounded-[8px] border border-[var(--border-primary)]">
-                        <span className="text-[10px] font-bold text-[var(--text-muted)] tracking-wider uppercase">Platinum Core</span>
+                    <div className="min-w-0">
+                        <h2 className="text-[20px] font-black leading-tight">Edit profile</h2>
+                        <p className="truncate text-[13px] font-medium text-[#536471]">{formatIdentityHandle(user)}</p>
                     </div>
                 </div>
-            </div>
 
-            <div className="flex-1 overflow-y-auto px-8 py-10 custom-scrollbar bg-[var(--bg-primary)]">
-                {/* Profile Grid - Mirroring ThreadItem Layout */}
-                <div className="flex gap-6 relative">
-                    {/* Left Column: Avatar Interaction */}
-                    <div className="flex flex-col items-center w-[64px] flex-shrink-0">
-                        <div 
-                            className="relative group cursor-pointer"
-                            onClick={() => avatarInputRef.current?.click()}
-                        >
-                            <Avatar 
-                                src={avatarPreview || undefined} 
-                                username={user.username} 
-                                seed={user.uuid}
-                                size="lg" 
-                                className="ring-2 ring-[var(--border-primary)] shadow-none transition-all group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-black/40 rounded-[8px] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all">
-                                <Camera size={20} weight="fill" className="text-white" />
-                            </div>
-                        </div>
-                        <div className="w-[2px] flex-1 bg-[var(--border-primary)] my-4"></div>
-                        <input type="file" ref={avatarInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
-                    </div>
-
-                    {/* Right Column: Fields */}
-                    <div className="flex-1 space-y-12">
-                        {/* Section 1: Identity */}
-                        <div className="space-y-10">
-                            <ProInput 
-                                label="Display Name" 
-                                name="fullName" 
-                                value={formData.fullName} 
-                                onChange={handleInputChange} 
-                                placeholder="Your full name"
-                            />
-
-                            <div className="relative">
-                                <label className="text-[11px] font-black text-[var(--text-muted)] uppercase tracking-[0.1em] mb-2 block">
-                                    Biography
-                                </label>
-                                <textarea
-                                    name="bio"
-                                    value={formData.bio}
-                                    onChange={handleInputChange}
-                                    className="w-full bg-transparent border-b border-[var(--border-primary)] py-3 text-[16px] font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)] transition-all placeholder:text-[var(--text-muted)] placeholder:font-medium resize-none h-28 leading-relaxed tracking-tight"
-                                    placeholder="A few lines about yourself..."
-                                    maxLength={160}
-                                />
-                                <div className="absolute bottom-0 right-0 text-[10px] font-black text-[var(--text-muted)] tracking-tight translate-y-full pt-1">
-                                    {formData.bio.length}/160
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Section 2: Pro Details */}
-                        <div className="grid grid-cols-2 gap-10">
-                            <ProInput 
-                                label="Title" 
-                                name="headline" 
-                                value={formData.headline} 
-                                onChange={handleInputChange} 
-                                placeholder="Software Engineer"
-                            />
-                            <ProInput 
-                                label="Organization" 
-                                name="company" 
-                                value={formData.company} 
-                                onChange={handleInputChange} 
-                                placeholder="Arteo Foundation"
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-10">
-                            <div className="col-span-1">
-                                <label className="text-[11px] font-black text-[var(--text-muted)] uppercase tracking-[0.2em] mb-2 block">
-                                    Location
-                                </label>
-                                <LocationPicker 
-                                    value={formData.location}
-                                    onChange={handleLocationSelect}
-                                    onResultsFetch={handleLocationResultsFetch}
-                                    variant="borderless"
-                                    placeholder="Find your city..."
-                                />
-                            </div>
-                            <ProInput 
-                                label="Website" 
-                                name="website" 
-                                value={formData.website} 
-                                onChange={handleInputChange} 
-                                placeholder="yourspace.com"
-                            />
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* Pro Footer - Mirroring CreatePostToolbar */}
-            <div className="px-8 py-6 border-t-2 border-[var(--border-primary)] bg-[var(--bg-primary)] flex items-center justify-end">
                 <button
+                    type="button"
                     onClick={handleSubmit}
                     disabled={loading}
-                    className="px-12 py-3.5 bg-[var(--text-primary)] text-[var(--bg-primary)] rounded-[8px] font-bold text-[15px] hover:scale-105 active:scale-95 transition-all disabled:opacity-50 shadow-none shadow-black/10"
+                    className="h-9 rounded-full bg-[#0f1419] px-5 text-[14px] font-bold text-white transition-colors hover:bg-[#272c30] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                    {loading ? 'Syncing...' : 'Save Profile'}
+                    {loading ? 'Saving' : 'Save'}
                 </button>
+            </header>
+
+            <div className="flex-1 overflow-y-auto bg-white">
+                <section className="relative">
+                    <div className="h-[178px] bg-[#f7f9f9]">
+                        {coverPreview ? (
+                            <img src={coverPreview} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                            <div className="h-full w-full bg-[linear-gradient(135deg,#f7f9f9_0%,#eff3f4_52%,#ffffff_100%)]" />
+                        )}
+                        <button
+                            type="button"
+                            onClick={() => coverInputRef.current?.click()}
+                            className="absolute inset-0 flex items-center justify-center bg-black/20 text-white transition-colors hover:bg-black/35"
+                            title="Change cover"
+                        >
+                            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55">
+                                <Camera size={24} weight="bold" />
+                            </span>
+                        </button>
+                        <input
+                            ref={coverInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleCoverChange}
+                            className="hidden"
+                        />
+                    </div>
+
+                    <div className="px-4">
+                        <button
+                            type="button"
+                            onClick={() => avatarInputRef.current?.click()}
+                            className="-mt-[66px] block rounded-full border-4 border-white bg-white"
+                            title="Change avatar"
+                        >
+                            <span className="group relative block">
+                                <Avatar
+                                    src={avatarPreview || undefined}
+                                    username={user.username}
+                                    seed={user.uuid}
+                                    size={132}
+                                    className="rounded-full bg-[#eff3f4]"
+                                    loading="eager"
+                                />
+                                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                                    <Camera size={28} weight="bold" />
+                                </span>
+                            </span>
+                        </button>
+                        <input
+                            ref={avatarInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleAvatarChange}
+                            className="hidden"
+                        />
+                    </div>
+                </section>
+
+                <section className="space-y-4 px-4 pb-6 pt-5">
+                    <FieldShell label="Name" count={`${formData.fullName.length}/100`} icon={<UserIcon size={18} />}>
+                        <input
+                            name="fullName"
+                            value={formData.fullName}
+                            onChange={handleInputChange}
+                            maxLength={100}
+                            placeholder="Your name"
+                            className="w-full bg-transparent text-[18px] font-semibold text-[#0f1419] outline-none placeholder:text-[#536471]"
+                        />
+                    </FieldShell>
+
+                    <FieldShell label="Bio" count={`${formData.bio.length}/500`} icon={<TextAlignLeft size={18} />}>
+                        <textarea
+                            name="bio"
+                            value={formData.bio}
+                            onChange={handleInputChange}
+                            maxLength={500}
+                            placeholder="Tell people about yourself"
+                            className="min-h-[118px] w-full resize-none bg-transparent text-[16px] font-medium leading-relaxed text-[#0f1419] outline-none placeholder:text-[#536471]"
+                        />
+                    </FieldShell>
+
+                    <FieldShell label="Headline" icon={<UserIcon size={18} />}>
+                        <input
+                            name="headline"
+                            value={formData.headline}
+                            onChange={handleInputChange}
+                            maxLength={255}
+                            placeholder="Creator, developer, founder..."
+                            className="w-full bg-transparent text-[16px] font-medium text-[#0f1419] outline-none placeholder:text-[#536471]"
+                        />
+                    </FieldShell>
+
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        <FieldShell label="Location" icon={<MapPin size={18} />}>
+                            <LocationPicker
+                                value={formData.location}
+                                onChange={handleLocationSelect}
+                                onResultsFetch={handleLocationResultsFetch}
+                                variant="borderless"
+                                placeholder="City or country"
+                            />
+                        </FieldShell>
+
+                        <FieldShell label="Website" icon={<LinkSimple size={18} />}>
+                            <input
+                                name="website"
+                                value={formData.website}
+                                onChange={handleInputChange}
+                                maxLength={255}
+                                placeholder="https://example.com"
+                                className="w-full bg-transparent text-[16px] font-medium text-[#0f1419] outline-none placeholder:text-[#536471]"
+                            />
+                        </FieldShell>
+                    </div>
+                </section>
             </div>
 
             <AnimatePresence>
                 {showLocationResults && (
                     <div className="fixed inset-0 z-[10010] flex items-center justify-center p-4">
-                        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setShowLocationResults(false)} />
-                        <div className="relative bg-[var(--bg-primary)] w-full max-w-[340px] rounded-[8px] overflow-hidden flex flex-col border border-[var(--border-primary)] shadow-[0_32px_64px_rgba(0,0,0,0.5)] animate-in fade-in zoom-in-95 duration-200">
-                            <div className="p-5 border-b-2 border-[var(--border-primary)] flex justify-between items-center bg-[var(--bg-primary)]">
-                                <span className="font-black text-[var(--text-primary)] uppercase tracking-widest text-[13px]">Confirm Location</span>
-                                <button onClick={() => setShowLocationResults(false)} className="text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] p-1 rounded-[8px]"><X size={20} weight="bold" /></button>
+                        <button
+                            type="button"
+                            className="absolute inset-0 bg-black/40"
+                            onClick={() => setShowLocationResults(false)}
+                            aria-label="Close location results"
+                        />
+                        <div className="relative flex max-h-[360px] w-full max-w-[380px] flex-col overflow-hidden rounded-[16px] border border-[#eff3f4] bg-white shadow-2xl">
+                            <div className="flex h-14 items-center justify-between border-b border-[#eff3f4] px-4">
+                                <span className="text-[15px] font-black">Choose location</span>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowLocationResults(false)}
+                                    className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-[#eff3f4]"
+                                >
+                                    <X size={18} weight="bold" />
+                                </button>
                             </div>
-                            <div className="max-h-[300px] overflow-y-auto custom-scrollbar">
-                                {locationResults.map((result, i) => (
+                            <div className="overflow-y-auto">
+                                {locationResults.map((result) => (
                                     <button
                                         key={result.placeId}
+                                        type="button"
                                         onClick={() => handleLocationSelect(result)}
-                                        className={`w-full text-left px-6 py-4 flex items-center gap-4 hover:bg-[var(--bg-secondary)] transition-colors ${i !== locationResults.length - 1 ? 'border-b border-[var(--border-primary)]' : ''}`}
+                                        className="flex w-full items-center gap-3 border-b border-[#eff3f4] px-4 py-3 text-left last:border-b-0 hover:bg-[#f7f9f9]"
                                     >
-                                        <div className="w-10 h-10 rounded-[8px] bg-[var(--bg-secondary)] flex items-center justify-center shrink-0">
-                                            <MapPin size={20} className="text-[var(--text-primary)]" weight="bold" />
-                                        </div>
-                                        <div className="min-w-0">
-                                            <p className="text-[14px] font-black text-[var(--text-primary)] truncate">{result.shortName}</p>
-                                            <p className="text-[11px] text-[var(--text-muted)] font-bold truncate uppercase tracking-tighter">{result.displayName.split(',').slice(0, 3).join(',')}</p>
-                                        </div>
+                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#eff3f4] text-[#0f1419]">
+                                            <MapPin size={19} weight="bold" />
+                                        </span>
+                                        <span className="min-w-0">
+                                            <span className="block truncate text-[15px] font-bold text-[#0f1419]">{result.shortName}</span>
+                                            <span className="mt-0.5 block truncate text-[13px] font-medium text-[#536471]">
+                                                {result.displayName.split(',').slice(0, 3).join(',')}
+                                            </span>
+                                        </span>
                                     </button>
                                 ))}
                             </div>
@@ -281,29 +354,22 @@ const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onClose, us
     );
 };
 
-const ProInput: React.FC<{
+const FieldShell: React.FC<{
     label: string;
-    name: string;
-    value: string;
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-    placeholder?: string;
-}> = ({ label, name, value, onChange, placeholder }) => (
-    <div className="relative group flex flex-col">
-        <label className="text-[11px] font-black text-[var(--text-muted)] uppercase tracking-[0.1em] mb-2 block transition-colors group-focus-within:text-[var(--text-primary)]">
-            {label}
-        </label>
-        <input
-            type="text"
-            name={name}
-            value={value}
-            onChange={onChange}
-            className="w-full bg-transparent border-b border-[var(--border-primary)] py-3 text-[16px] font-semibold text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)] transition-all placeholder:text-[var(--text-muted)] placeholder:font-medium tracking-tight"
-            placeholder={placeholder}
-        />
-    </div>
+    count?: string;
+    icon?: React.ReactNode;
+    children: React.ReactNode;
+}> = ({ label, count, icon, children }) => (
+    <label className="block rounded-[8px] border border-[#cfd9de] bg-white px-4 py-3 transition-colors focus-within:border-[#0f1419]">
+        <span className="mb-2 flex items-center justify-between gap-3">
+            <span className="flex min-w-0 items-center gap-2 text-[13px] font-bold text-[#536471]">
+                {icon}
+                <span>{label}</span>
+            </span>
+            {count && <span className="text-[12px] font-semibold text-[#536471]">{count}</span>}
+        </span>
+        {children}
+    </label>
 );
 
 export default EditProfileModal;
-
-
-

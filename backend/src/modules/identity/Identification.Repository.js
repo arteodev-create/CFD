@@ -23,7 +23,7 @@ class IdentificationRepository extends BaseRepository {
     async findByUuid(uuid, visitorId) {
         return await this.query.findByUuid(uuid, visitorId);
     }
-    async searchUsers(query, limit) { return await this.query.searchUsers(query, limit); }
+    async searchUsers(query, limit, visitorId) { return await this.query.searchUsers(query, limit, visitorId); }
     async findSuggestions(userId, limit) { return await this.query.findSuggestions(userId, limit); }
 
     // --- Mutation Delegations ---
@@ -41,8 +41,8 @@ class IdentificationRepository extends BaseRepository {
         return await this.mutation.recordHistory(item);
     }
 
-    async revokeSession(sid) {
-        return await this.mutation.revokeSession(sid);
+    async revokeSession(userId, sid) {
+        return await this.mutation.revokeSession(userId, sid);
     }
     async pruneExpiredSessions(days) { return await this.mutation.pruneExpiredSessions(days); }
 

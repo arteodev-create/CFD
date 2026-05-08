@@ -13,5 +13,6 @@ router.use('/civic', require('../modules/civic/Civic.Routes'));
 
 router.use('/polls', require('../modules/post/Poll.Routes'));
 router.use('/cdn', require('../core/utils/Cdn.Routes'));
+router.use('/utils', require('../core/utils/Utils.Routes'));
 
 module.exports = router;

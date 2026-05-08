@@ -1,8 +1,7 @@
 import React from 'react';
 import { 
   Heart, 
-  ChatCircle, 
-  Repeat, 
+  At, 
   Export, 
   DotsThree, 
   BookmarkSimple,
@@ -23,6 +22,7 @@ import {
   SealCheck,
   MagnifyingGlass,
   Check,
+  MinusCircle,
   Gear,
   Sliders,
   Diamond,
@@ -39,6 +39,7 @@ import {
   X,
   CaretDown,
   TrendUp,
+  SpeakerSlash,
   Butterfly
 } from '@phosphor-icons/react';
 import { cn } from '@shared/lib';
@@ -64,18 +65,50 @@ export const Icons = {
     />
   ),
   Reply: ({ size = 20, className, weight }: IconProps) => (
-    <ChatCircle 
+    <At 
       size={size} 
       weight={weight || "regular"}
       className={cn("transition-all duration-300 pointer-events-none", className)} 
     />
   ),
-  Repost: ({ size = 20, className, weight }: IconProps) => (
-    <Repeat 
-      size={size} 
-      weight={weight || "regular"}
-      className={cn("transition-all duration-300 pointer-events-none", className)} 
-    />
+  Repost: ({ size = 20, className }: IconProps) => (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={cn("transition-all duration-300 pointer-events-none", className)}
+    >
+      <path
+        d="M6.2 9.4A6.55 6.55 0 0 1 17.6 6.7l1.35 1.35"
+        stroke="currentColor"
+        strokeWidth={1.85}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M19.1 4.65v3.55h-3.55"
+        stroke="currentColor"
+        strokeWidth={1.85}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M17.8 14.6A6.55 6.55 0 0 1 6.4 17.3l-1.35-1.35"
+        stroke="currentColor"
+        strokeWidth={1.85}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.9 19.35V15.8h3.55"
+        stroke="currentColor"
+        strokeWidth={1.85}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
   ),
   Share: ({ size = 20, className, weight }: IconProps) => (
     <Export 
@@ -96,6 +129,13 @@ export const Icons = {
       size={size} 
       weight={weight || "bold"}
       className={cn("transition-all duration-300 pointer-events-none", className)} 
+    />
+  ),
+  Mute: ({ size = 20, className, weight }: IconProps) => (
+    <SpeakerSlash
+      size={size}
+      weight={weight || "regular"}
+      className={cn("transition-all duration-300 pointer-events-none", className)}
     />
   ),
   ShareNetwork: ({ size = 20, className, weight }: IconProps) => (
@@ -259,6 +299,13 @@ export const Icons = {
       size={size} 
       weight={weight || "regular"}
       className={cn("transition-all duration-300 pointer-events-none", className)} 
+    />
+  ),
+  NotInterested: ({ size = 20, className, weight }: IconProps) => (
+    <MinusCircle
+      size={size}
+      weight={weight || "regular"}
+      className={cn("transition-all duration-300 pointer-events-none", className)}
     />
   ),
   Diamond: ({ size = 20, className, weight }: IconProps) => (

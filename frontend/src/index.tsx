@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ToastProvider } from './contexts/ToastContext';
 import { ModalProvider } from './contexts/ModalContext';
 import { AlgorithmProvider } from '@features/algorithm/model/AlgorithmContext';
+import { AuthProvider } from '@entities/session/model';
 import { DesignSystemProvider, GlobalModals } from '@shared/ui';
 import './app/styles/index.css';
 import './app/i18n';
@@ -35,8 +36,13 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 1000 * 60 * 30, // 30 minutes
       gcTime: 1000 * 60 * 60, // 60 minutes
-      retry: 1,
+      retry: 0,
       refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+      refetchOnMount: false,
+    },
+    mutations: {
+      retry: 0,
     },
   },
 });
@@ -52,12 +58,14 @@ root.render(
         <BrowserRouter>
           <DesignSystemProvider>
             <ModalProvider>
-              <AlgorithmProvider>
-                <ToastProvider>
-                  <App />
-                  <GlobalModals />
-                </ToastProvider>
-              </AlgorithmProvider>
+              <AuthProvider>
+                <AlgorithmProvider>
+                  <ToastProvider>
+                    <App />
+                    <GlobalModals />
+                  </ToastProvider>
+                </AlgorithmProvider>
+              </AuthProvider>
             </ModalProvider>
           </DesignSystemProvider>
         </BrowserRouter>

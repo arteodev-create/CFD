@@ -6,13 +6,8 @@ import MediaGallery from './MediaGallery';
 import { Avatar } from '@shared/ui';
 import { VerificationBadge } from '@entities/verification';
 import { Text } from '@shared/ui';
-
-const getPostRouteId = (postId?: string, shortId?: string) => {
-    if (shortId) return shortId;
-    const compact = postId?.replace(/-/g, '');
-    const tail = compact?.slice(-8);
-    return tail ? `p${parseInt(tail, 16).toString(36)}` : postId;
-};
+import { getPostRouteId } from '@shared/lib';
+import { UserHoverCard } from '@entities/user';
 
 interface PostPreviewProps {
     post: Post;
@@ -48,22 +43,28 @@ const PostPreview: React.FC<PostPreviewProps> = ({ post, onClick, type = 'quote'
         >
             <div className="p-5 pb-4">
                 <div className="flex items-center gap-2 mb-3">
-                    <Avatar 
-                        src={author?.avatar} 
-                        username={author?.username} 
-                        size="xs" 
-                    />
+                    <UserHoverCard username={author?.username || ''} user={author}>
+                        <Avatar 
+                            src={author?.avatar} 
+                            username={author?.username} 
+                            size="xs" 
+                        />
+                    </UserHoverCard>
                     <div className="flex items-center gap-1 min-w-0">
-                        <Text variant="h3" className="truncate tracking-tight text-[15px] font-extrabold">
-                            {author?.fullName || author?.username}
-                        </Text>
+                        <UserHoverCard username={author?.username || ''} user={author}>
+                            <Text variant="h3" className="truncate tracking-tight text-[15px] font-extrabold">
+                                {author?.fullName || author?.username}
+                            </Text>
+                        </UserHoverCard>
                         <VerificationBadge isVerified={author?.isVerified} verificationType={author?.verificationType} size={14} />
-                        <Text variant="caption" color="muted" className="truncate font-bold text-[13px]">@{author?.username}</Text>
+                        <UserHoverCard username={author?.username || ''} user={author}>
+                            <Text variant="caption" color="muted" className="truncate font-bold text-[13px]">@{author?.username}</Text>
+                        </UserHoverCard>
                     </div>
                 </div>
 
                 {post.content && (
-                    <Text variant="body" className="text-[15px] mb-3 leading-relaxed font-bold text-[var(--text-primary)]">
+                    <Text variant="body" className="text-[15px] mb-3 leading-relaxed font-normal text-[var(--text-primary)]">
                         {displayContent}
                     </Text>
                 )}
@@ -78,7 +79,7 @@ const PostPreview: React.FC<PostPreviewProps> = ({ post, onClick, type = 'quote'
                             rootPostUuid={finalRootUuid}
                             onClick={() => {
                                 if (post.threadChild?.user?.username) {
-                                    navigate(`/${post.threadChild.user.username}/status/${getPostRouteId(post.threadChild.uuid, post.threadChild.shortId)}`);
+                                    navigate(`/${post.threadChild.user.username}/status/${getPostRouteId(post.threadChild.uuid, post.threadChild.routeId, post.threadChild.shortId)}`);
                                 }
                             }}
                         />
@@ -93,7 +94,7 @@ const PostPreview: React.FC<PostPreviewProps> = ({ post, onClick, type = 'quote'
                             onClick={(e) => {
                                 e.stopPropagation();
                                 if (author?.username) {
-                                    navigate(`/${author.username}/status/${getPostRouteId(finalRootUuid, post.shortId)}`);
+                                    navigate(`/${author.username}/status/${getPostRouteId(finalRootUuid)}`);
                                 }
                             }}
                             className="w-full py-2.5 px-4 bg-[var(--bg-primary)] text-[var(--text-primary)] font-extrabold text-[13px] border border-black transition-colors flex items-center justify-center gap-2 group/btn outline-none hover:bg-[var(--bg-secondary)]"
@@ -107,11 +108,11 @@ const PostPreview: React.FC<PostPreviewProps> = ({ post, onClick, type = 'quote'
                 )}
 
                 {(post.media?.length || 0) > 0 || post.gifUrl ? (
-                    <div className="mt-2 overflow-hidden border border-black pointer-events-none transition-opacity">
-                        <MediaGallery 
-                            mediaUrls={post.media?.map(m => m.url) || []} 
+                    <div className="mt-2 pointer-events-none">
+                        <MediaGallery
+                            mediaUrls={post.media?.map(m => m.url) || []}
                             gifUrl={post.gifUrl}
-                            maxHeight="150px"
+                            maxHeight="500px"
                         />
                     </div>
                 ) : null}

@@ -1,4 +1,6 @@
 export * from './cn';
+export * from './identityHandle';
+export * from './postRouteId';
 export * from './queryKeys';
 export * from './queryKeys.post';
 export * from './queryKeys.profile';
@@ -10,7 +12,7 @@ export * from './imageUtils';
 export * from './url.util';
 export * from './emojiUtils';
 export * from './scrollMemory';
-export * from './useScrollMemory';
+export * from './externalRedirect';
 export * from './transformer';
 export * from './gridentEncoder';
 export * from './palettes';

@@ -1,6 +1,13 @@
 const path = require('path');
 
 module.exports = {
+  devServer: (devServerConfig) => {
+    devServerConfig.historyApiFallback = {
+      disableDotRule: true,
+      index: '/'
+    };
+    return devServerConfig;
+  },
   webpack: {
     alias: {
       '@app': path.resolve(__dirname, 'src/app'),

@@ -24,6 +24,14 @@ export const AlgorithmService = {
   },
 
   /**
+   * Fetch the feed currently used to rank Home.
+   */
+  getActiveAlgorithm: async (): Promise<ApiResponse<any | null>> => {
+    const response = await client.get(`/algorithms/active/current?_t=${Date.now()}`);
+    return response.data;
+  },
+
+  /**
    * Fetch algorithm details by UUID.
    */
   getAlgorithmById: async (uuid: string): Promise<ApiResponse<any>> => {
@@ -56,7 +64,8 @@ export const AlgorithmService = {
   },
 
   /**
-   * Install a public algorithm into the user workspace.
+   * Download a public algorithm into the user's Library.
+   * The backend also downloads any missing plugin dependencies.
    */
   installAlgorithm: async (uuid: string): Promise<ApiResponse<any>> => {
     const response = await client.post(`/algorithms/${uuid}/install`);
@@ -87,4 +96,3 @@ export const AlgorithmService = {
     return response.data;
   }
 };
-

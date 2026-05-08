@@ -33,6 +33,7 @@ class PostMutationRepository {
                         originalPostId: postData.originalPostId || null,
                         visibility: (postData.visibility || 'PUBLIC').toUpperCase(),
                         topic: postData.topic,
+                        topicId: postData.topicId || null,
                         location: postData.location,
                         isEphemeral: postData.isEphemeral || false,
                         expiresAt: postData.expiresAt,

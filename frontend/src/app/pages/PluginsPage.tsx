@@ -1,20 +1,22 @@
 import React from 'react';
-import { Helmet } from 'react-helmet-async';
 import { PluginsList } from '@features/plugin';
-import MainLayout from '@widgets/layout/MainLayout';
 import PageHeader from '@widgets/layout/PageHeader';
+import { SEO } from '@shared/ui';
 
 const PluginsPage: React.FC = () => (
-  <MainLayout layoutMode="wide">
-    <Helmet>
-      <title>Arteo Library | Arteo</title>
-    </Helmet>
+  <>
+    <SEO
+      title="Plugin Library"
+      description="Browse Arteo plugins for feed ranking blocks, discovery signals, moderation helpers, and creator workflow extensions."
+      keywords="Arteo plugins, plugin library, feed ranking blocks, social platform plugins, creator tools"
+      noIndex
+    />
     <PluginsList
       renderHeader={({ title, showBackButton }) => (
         <PageHeader title={title} showBackButton={showBackButton} />
       )}
     />
-  </MainLayout>
+  </>
 );
 
 export default PluginsPage;

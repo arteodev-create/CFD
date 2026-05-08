@@ -19,6 +19,7 @@ class PostRepository extends BaseRepository {
 
     // --- Query Delegations (Facilitating Domain Logic) ---
     async findDetailed(uuid, currentUserId) { return await this.query.findDetailed(uuid, currentUserId); }
+    async findDetailedFast(uuid, currentUserId) { return await this.query.findDetailedFast(uuid, currentUserId); }
     async findFeed(params) { return await this.query.findFeed(params); }
     async findByUserId(params) { return await this.query.findByUserId(params); }
     async searchPosts(query, options) { return await this.query.searchPosts(query, options); }

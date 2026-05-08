@@ -36,16 +36,29 @@ export type EditProfileModalPayload = {
   onUpdate: (updatedUser: User) => void;
 };
 
+export type ProfileAboutModalPayload = {
+  user: User;
+};
+
 export type RenewalNoticeModalPayload = {
   onClose?: () => void;
 };
 
 export type CommunityResponsibilityModalPayload = Record<string, never>;
 
+export type WhyThisPostModalPayload = {
+  post: Post;
+  onHide?: () => void | Promise<void>;
+  onNotInterested?: () => void | Promise<void>;
+  onMute?: () => void | Promise<void>;
+};
+
 export type ModalPayloadMap = {
   [MODAL_IDS.CREATE_POST]: CreatePostModalPayload;
   [MODAL_IDS.EDIT_PROFILE]: EditProfileModalPayload;
   [MODAL_IDS.CONFIRM]: ConfirmModalPayload;
+  [MODAL_IDS.PROFILE_ABOUT]: ProfileAboutModalPayload;
+  [MODAL_IDS.WHY_THIS_POST]: WhyThisPostModalPayload;
   [MODAL_IDS.RENEWAL_NOTICE]: RenewalNoticeModalPayload;
   [MODAL_IDS.COMMUNITY_RESPONSIBILITY]: CommunityResponsibilityModalPayload;
   [MODAL_IDS.LIGHTBOX]: { mediaUrls: string[]; initialIndex?: number };

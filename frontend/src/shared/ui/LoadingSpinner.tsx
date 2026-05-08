@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'framer-motion';
 import { cn } from '@shared/lib';
 
 interface LoadingSpinnerProps {
@@ -10,60 +9,53 @@ interface LoadingSpinnerProps {
 
 export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({ 
     size = 'md', 
-    className,
-    label
+    className
 }) => {
     const sizeMap = {
-        sm: { size: 'w-5 h-5', border: 'border-2' },
-        md: { size: 'w-10 h-10', border: 'border-[3px]' },
-        lg: { size: 'w-10 h-10', border: 'border-[3px]' }, // Forced to md size for Platinum standard
-        xl: { size: 'w-10 h-10', border: 'border-[3px]' }  // Forced to md size for Platinum standard
+        sm: 'h-5 w-5',
+        md: 'h-7 w-7',
+        lg: 'h-8 w-8',
+        xl: 'h-9 w-9'
     };
 
-    const current = sizeMap[size];
+    const barMap = {
+        sm: 'h-[30%] w-[11%] rounded-full',
+        md: 'h-[31%] w-[11%] rounded-full',
+        lg: 'h-[31%] w-[11%] rounded-full',
+        xl: 'h-[31%] w-[11%] rounded-full'
+    };
+
+    const bars = Array.from({ length: 12 });
 
     return (
-        <div className={cn("flex flex-col items-center justify-center gap-6 py-12", className)}>
-            <div className={cn("relative flex items-center justify-center", current.size)}>
-                {/* Background Ring - Very faint */}
-                <div className={cn(
-                    "absolute inset-0 rounded-full border-[var(--text-primary)]/[0.03]",
-                    current.border
-                )} />
-                
-                {/* Primary Spinner Arc */}
-                <motion.div
-                    className={cn(
-                        "absolute inset-0 rounded-full border-transparent border-t-[var(--text-primary)]",
-                        current.border
-                    )}
-                    animate={{ rotate: 360 }}
-                    transition={{
-                        duration: 1,
-                        repeat: Infinity,
-                        ease: [0.4, 0, 0.2, 1] // Custom cubic-bezier for more premium feel
-                    }}
-                />
-
-                {/* Secondary Fast Spinner (Outer glow/aura) */}
-                <motion.div
-                    className={cn(
-                        "absolute inset-0 rounded-full border-transparent border-t-[var(--text-primary)]/20 blur-[2px]",
-                        current.border
-                    )}
-                    animate={{ rotate: -360 }}
-                    transition={{
-                        duration: 2,
-                        repeat: Infinity,
-                        ease: "linear"
-                    }}
-                />
-
-                {/* Center dot/logo identity */}
-                <div className="w-1 h-1 bg-[var(--text-primary)]/20 rounded-full" />
+        <div className={cn("flex flex-col items-center justify-center py-12", className)}>
+            <div
+                className={cn("relative", sizeMap[size])}
+                role="status"
+                aria-label="Loading"
+            >
+                <style>{`
+                    @keyframes arteo-spinner-fade {
+                        0% { opacity: 1; }
+                        100% { opacity: 0.18; }
+                    }
+                `}</style>
+                {bars.map((_, index) => (
+                    <span
+                        key={index}
+                        className={cn(
+                            "absolute left-1/2 top-1/2 block origin-[50%_155%] bg-[#0f1419]",
+                            barMap[size]
+                        )}
+                        style={{
+                            transform: `translate(-50%, -155%) rotate(${index * 30}deg)`,
+                            animation: 'arteo-spinner-fade 1s linear infinite',
+                            animationDelay: `${-(12 - index) / 12}s`,
+                            opacity: Math.max(0.18, (index + 1) / 12)
+                        }}
+                    />
+                ))}
             </div>
-            {label && <span className="text-[13px] font-medium text-[var(--text-muted)] animate-pulse">{label}</span>}
         </div>
     );
 };
-

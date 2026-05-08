@@ -90,9 +90,7 @@ export const IdentityService = {
             }
         });
 
-        const response = await client.put('/users/profile', formData, {
-            headers: { 'Content-Type': 'multipart/form-data' }
-        });
+        const response = await client.put('/users/profile', formData);
         return response.data;
     },
 

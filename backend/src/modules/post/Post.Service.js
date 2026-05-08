@@ -8,6 +8,7 @@ const { POST_TYPES, EPHEMERAL_POST_TTL, MEDIA_TYPES } = require('../../core/Cons
 
 // Platform Engines
 const HashtagService = require('./Hashtag.Service');
+const TopicClassifierService = require('./TopicClassifier.Service');
 const AlgorithmService = require('../feed/Algorithm.Service');
 const IdentificationService = require('../identity/Identification.Service');
 const IdentificationRepository = require('../identity/Identification.Repository');
@@ -15,6 +16,7 @@ const MediaService = require('../media/Media.Service');
 const { createDevPost, isDevPostUuid } = require('./DevPost.Fixture');
 const PollService = require('./Poll.Service');
 const { decodePostRouteId } = require('../../utils/PostRouteId');
+const prisma = require('../../config/Prisma.Client');
 
 /**
  * PostService: Central Hub for Post-related business logic.
@@ -49,11 +51,20 @@ class PostService {
         
         if (options.algorithmId && !bypassAlgorithm) {
             activeAlgo = await AlgorithmService.getAlgorithmForFeed(options.algorithmId, currentUserId);
+            if (!activeAlgo) {
+                throw new NotFoundError('Algorithm');
+            }
         }
 
         if (!activeAlgo && !options.algorithmId && !bypassAlgorithm && currentUserId) {
             activeAlgo = await AlgorithmService.getActiveAlgorithm(currentUserId);
             if (activeAlgo) options.algorithmId = activeAlgo.uuid || activeAlgo.name;
+        }
+
+        if (activeAlgo) {
+            const randomWindow = Number(activeAlgo.feedControls?.randomWindowSeconds || 0);
+            const randomBucket = randomWindow > 0 ? `:${Math.floor(Date.now() / (randomWindow * 1000))}` : '';
+            options.algorithmSignature = `rank-v4:${activeAlgo.uuid}:${JSON.stringify(activeAlgo.pipeline || []).length}${randomBucket}`;
         }
 
         // ABS v14.1 Platinum: Khi chọn thuật toán hoặc Topic cụ thể (Forum), 
@@ -100,6 +111,9 @@ class PostService {
             };
         }, 30);
         } catch (error) {
+            if (error?.isOperational) {
+                throw error;
+            }
             Logger.warn('[PostService:getFeed] Falling back to local dev post:', error.message);
             return {
                 posts: [createDevPost()],
@@ -131,8 +145,6 @@ class PostService {
     async create(userId, data, mediaFiles = []) {
         // 1. Content Safety & Metadata
 
-        const topic = data.topic || null;
-        
         // 2. Classify Post Type & Expiry
         const finalType = this._resolveFinalType(data);
         const expiresAt = data.isEphemeral ? new Date(Date.now() + EPHEMERAL_POST_TTL) : null;
@@ -140,19 +152,33 @@ class PostService {
         // 3. Normalize Media
         const mediaData = this._normalizeMedia(mediaFiles, data.gifUrl);
 
-        // 4. Persistence
+        // 4. Abuse Safety
+        await this._runCreateSpamGuard(userId, { ...data, type: finalType, mediaData });
+        const topicResolution = await TopicClassifierService.resolveForPost(userId, data.content, {
+            explicitTopic: data.topic,
+            type: finalType
+        });
+        const topic = topicResolution.topic;
+        const topicId = topicResolution.topicId;
+
+        // 5. Persistence
         const post = await PostRepository.createWithTransaction({
             userId, content: data.content, type: finalType, visibility: data.visibility, 
             parentId: data.parentId, originalPostId: data.originalPostId, 
-            topic, location: data.location, isEphemeral: !!expiresAt, expiresAt,
+            topic, topicId, location: data.location, isEphemeral: !!expiresAt, expiresAt,
             threadIndex: data.threadIndex, threadTotal: data.threadTotal
         }, mediaData);
+
+        if (topicId) {
+            TopicClassifierService.incrementPostCount(topicId).catch(() => {});
+            TopicClassifierService.refreshChannelTopic(userId).catch(() => {});
+        }
 
         if (data.poll) {
             await PollService.createPoll(post.uuid, data.poll);
         }
 
-        // 5. Lifecycle Orchestration
+        // 6. Lifecycle Orchestration
         this._processPostLifecycle(userId, post, data.content).catch(e => Logger.error('[PostService:Lifecycle] Error:', e));
 
         return await PostRepository.findDetailed(post.uuid, userId);
@@ -169,6 +195,88 @@ class PostService {
         return { comments, pagination: { total, page, limit } };
     }
 
+    async updatePost(uuid, userId, data = {}) {
+        const post = await PostRepository.findByUuid(uuid);
+        if (!post) throw new NotFoundError('Post');
+        if (post.userId !== userId) throw new AuthorizationError();
+
+        const content = typeof data.content === 'string' ? data.content.trim() : null;
+        const topic = typeof data.topic === 'string' ? data.topic.trim() : undefined;
+        const topicRow = topic !== undefined && topic
+            ? await TopicClassifierService.ensureTopic(topic)
+            : null;
+
+        if (!content) {
+            throw new AppError('Post content is required.', 400);
+        }
+
+        await this._ensureEditHistoryTable();
+        if ((post.content || '') !== content) {
+            await prisma.$executeRaw`
+                INSERT INTO post_edit_history (post_id, editor_id, previous_content, next_content)
+                VALUES (${uuid}::uuid, ${userId}::uuid, ${post.content || ''}, ${content})
+            `;
+        }
+
+        await PostRepository.model.update({
+            where: { uuid },
+            data: {
+                content,
+                ...(topic !== undefined ? { topic: topic || null, topicId: topicRow?.uuid || null } : {}),
+                isEdited: true,
+                editedAt: new Date()
+            }
+        });
+
+        await Promise.all([
+            CacheService.invalidatePostCache(uuid),
+            CacheService.invalidateFeedPatterns(userId),
+            CacheService.invalidateDiscoveryCache()
+        ]).catch(e => Logger.error('[PostService:UpdateCache] Error:', e));
+
+        this._processMentions(uuid, userId, content).catch(e => Logger.warn('[PostService:UpdateMentions] Error:', e.message));
+        eventEmitter.emit(EVENTS.POST.UPDATED || 'post_updated', { postId: uuid, userId });
+
+        return await PostRepository.findDetailed(uuid, userId);
+    }
+
+    async getEditHistory(uuid, userId) {
+        const post = await PostRepository.findByUuid(uuid);
+        if (!post) throw new NotFoundError('Post');
+        if (post.userId !== userId) throw new AuthorizationError();
+
+        await this._ensureEditHistoryTable();
+        const rows = await prisma.$queryRaw`
+            SELECT uuid::text, previous_content, next_content, created_at
+            FROM post_edit_history
+            WHERE post_id = ${uuid}::uuid
+            ORDER BY created_at DESC
+            LIMIT 20
+        `;
+        return rows.map(row => ({
+            uuid: row.uuid,
+            previousContent: row.previous_content,
+            nextContent: row.next_content,
+            createdAt: row.created_at
+        }));
+    }
+
+    async _ensureEditHistoryTable() {
+        await prisma.$executeRawUnsafe(`
+            CREATE EXTENSION IF NOT EXISTS pgcrypto;
+            CREATE TABLE IF NOT EXISTS post_edit_history (
+                uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                post_id UUID NOT NULL REFERENCES posts(uuid) ON DELETE CASCADE,
+                editor_id UUID NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+                previous_content TEXT,
+                next_content TEXT,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS post_edit_history_post_id_created_at_idx
+                ON post_edit_history(post_id, created_at DESC);
+        `);
+    }
+
     /**
      * Retrieval helper for detailed post data.
      */
@@ -176,20 +284,16 @@ class PostService {
         if (!uuid) throw new NotFoundError('Post reference missing');
         if (isDevPostUuid(uuid)) return createDevPost();
         
-        const activeAlgo = currentUserId
-            ? await AlgorithmService.getActiveAlgorithm(currentUserId).catch(() => null)
-            : null;
-        const cacheKey = `post:${uuid}:${currentUserId || 'anon'}:${activeAlgo?.uuid || 'standard'}`;
+        const cacheKey = `post:${uuid}:${currentUserId || 'anon'}:fast-detail`;
         const cached = await CacheService.get(cacheKey);
         if (cached) return cached;
 
-        const post = await PostRepository.findDetailed(uuid, currentUserId);
+        const post = await PostRepository.findDetailedFast(uuid, currentUserId);
         if (!post) throw new NotFoundError('Post');
 
         // Cache ngắn hạn cho chi tiết bài viết (1 phút)
-        const explainedPost = await this._attachFeedExplanation(post, currentUserId, activeAlgo);
-        CacheService.set(cacheKey, explainedPost, 60).catch(() => {});
-        return explainedPost;
+        CacheService.set(cacheKey, post, 60).catch(() => {});
+        return post;
     }
 
     /**
@@ -445,6 +549,98 @@ class PostService {
         if (!user) throw new NotFoundError('User');
     }
 
+    async _runCreateSpamGuard(userId, data = {}) {
+        const type = data.type || POST_TYPES.POST;
+        const content = String(data.content || '');
+        const normalizedContent = this._normalizeContentForSpam(content);
+        const signals = this._extractContentSignals(content);
+        const isComment = type === POST_TYPES.COMMENT || !!data.parentId;
+        const isQuote = type === POST_TYPES.QUOTE || !!data.originalPostId;
+        const hasAttachment = Array.isArray(data.mediaData) && data.mediaData.length > 0;
+        const hasPoll = !!data.poll;
+
+        if (signals.repeatedRun) {
+            throw new AppError('This looks repetitive. Please edit it before posting.', 400, 'SPAM_CONTENT_REPETITIVE');
+        }
+
+        if (signals.urls > 4 || signals.mentions > 12 || signals.hashtags > 15) {
+            throw new AppError('Too many links, mentions, or hashtags in one post.', 400, 'SPAM_CONTENT_DENSE');
+        }
+
+        if (!normalizedContent && !hasAttachment && !hasPoll && !isQuote) {
+            throw new AppError('Post content or media is required.', 400, 'SPAM_CONTENT_EMPTY');
+        }
+
+        const now = Date.now();
+        const tenMinutesAgo = new Date(now - 10 * 60 * 1000);
+        const recentPosts = await prisma.post.findMany({
+            where: {
+                userId,
+                deletedAt: null,
+                createdAt: { gte: tenMinutesAgo }
+            },
+            select: {
+                uuid: true,
+                type: true,
+                content: true,
+                createdAt: true
+            },
+            orderBy: { createdAt: 'desc' },
+            take: 50
+        });
+
+        const lastPost = recentPosts[0];
+        if (lastPost) {
+            const elapsedMs = now - new Date(lastPost.createdAt).getTime();
+            const minGapMs = isComment ? 3000 : isQuote ? 6000 : 8000;
+            if (elapsedMs < minGapMs) {
+                throw new AppError('You are posting too fast. Please wait a moment.', 429, 'SPAM_POSTING_TOO_FAST', {
+                    retryAfterMs: minGapMs - elapsedMs
+                });
+            }
+        }
+
+        const recentSameLane = recentPosts.filter(post => {
+            const postType = String(post.type);
+            if (isComment) return postType === POST_TYPES.COMMENT;
+            return postType !== POST_TYPES.COMMENT;
+        });
+        const burstLimit = isComment ? 20 : 8;
+        if (recentSameLane.length >= burstLimit) {
+            throw new AppError('You have posted a lot recently. Please slow down for a few minutes.', 429, 'SPAM_BURST_LIMIT');
+        }
+
+        if (normalizedContent.length >= 8) {
+            const duplicated = recentPosts.some(post => {
+                if (String(post.type) !== type) return false;
+                return this._normalizeContentForSpam(post.content) === normalizedContent;
+            });
+            if (duplicated) {
+                throw new AppError('This looks like a duplicate of something you just posted.', 409, 'SPAM_DUPLICATE_CONTENT');
+            }
+        }
+    }
+
+    _normalizeContentForSpam(content = '') {
+        return String(content || '')
+            .toLowerCase()
+            .replace(/https?:\/\/\S+/g, '<url>')
+            .replace(/www\.\S+/g, '<url>')
+            .replace(/[^\p{L}\p{N}#@<>\s]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    _extractContentSignals(content = '') {
+        const text = String(content || '');
+        return {
+            urls: (text.match(/https?:\/\/\S+|www\.\S+/gi) || []).length,
+            mentions: (text.match(/(^|[^\w])@([a-zA-Z0-9_]{2,50})(?:@[a-zA-Z0-9.-]+)?/g) || []).length,
+            hashtags: (text.match(/(^|\s)#[\p{L}\p{N}_]{2,60}/gu) || []).length,
+            repeatedRun: /(.)\1{18,}/u.test(text)
+        };
+    }
+
     async _resolveUserUuid(identifier) {
         const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(identifier);
         if (isUuid) return identifier;
@@ -491,6 +687,38 @@ class PostService {
         } else {
             eventEmitter.emit(EVENTS.POST.CREATED, { post });
         }
+
+        this._processMentions(post.uuid, userId, content).catch(e => Logger.warn('[PostService:Mentions] Error:', e.message));
+    }
+
+    async _processMentions(postId, authorId, content = '') {
+        const usernames = Array.from(new Set(
+            String(content || '')
+                .match(/(^|[^\w])@([a-zA-Z0-9_]{2,50})(?:@[a-zA-Z0-9.-]+)?/g)
+                ?.map(match => match.replace(/^[^@]*@/, '').split('@')[0].toLowerCase())
+                .filter(Boolean) || []
+        ));
+        if (!usernames.length) return;
+
+        const mentionedUsers = await IdentificationRepository.model.findMany({
+            where: {
+                username: { in: usernames, mode: 'insensitive' },
+                deletedAt: null,
+                status: 'ACTIVE'
+            },
+            select: { uuid: true, username: true }
+        });
+        if (!mentionedUsers.length) return;
+
+        await Promise.all(mentionedUsers.map(user =>
+            IdentificationRepository.prisma.postMention.create({
+                data: { postId, userId: user.uuid }
+            }).catch(() => null)
+        ));
+
+        mentionedUsers
+            .filter(user => user.uuid !== authorId)
+            .forEach(user => eventEmitter.emit('user_mentioned', { postId, authorId, mentionedUserId: user.uuid, username: user.username }));
     }
 
     async _attachFeedExplanation(post, currentUserId, activeAlgo = null) {

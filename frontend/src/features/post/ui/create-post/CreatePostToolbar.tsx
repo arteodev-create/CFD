@@ -15,6 +15,7 @@ interface CreatePostToolbarProps {
     onSubmit: () => void;
     loading: boolean;
     canSubmit: boolean;
+    submitLabel?: string;
 }
 
 const CreatePostToolbar: React.FC<CreatePostToolbarProps> = ({
@@ -29,32 +30,33 @@ const CreatePostToolbar: React.FC<CreatePostToolbarProps> = ({
     onAddThread,
     onSubmit,
     loading,
-    canSubmit
+    canSubmit,
+    submitLabel = 'Post'
 }) => {
     return (
-        <div className="px-6 h-[72px] flex items-center justify-between border-t border-black bg-[var(--bg-primary)] shrink-0 mt-auto">
-            <div className="flex items-center">
-                <button onClick={onImageClick} className="h-10 w-10 border border-r-0 border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center justify-center">
+        <div className="mt-auto flex h-[72px] shrink-0 items-center justify-between border-t border-[#eff3f4] bg-white px-5">
+            <div className="flex items-center gap-1 text-[#0f1419]">
+                <button disabled={loading} onClick={onImageClick} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#eff3f4] disabled:opacity-40">
                     <Icons.Image size={22} weight="bold" />
                 </button>
-                <button onClick={onGifClick} className="h-10 w-10 border border-r-0 border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center justify-center">
+                <button disabled={loading} onClick={onGifClick} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#eff3f4] disabled:opacity-40">
                     <Icons.Gif size={26} weight="bold" />
                 </button>
-                <button onClick={onPollClick} className="h-10 w-10 border border-r-0 border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center justify-center">
+                <button disabled={loading} onClick={onPollClick} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#eff3f4] disabled:opacity-40">
                     <Icons.ListBullets size={22} weight="bold" />
                 </button>
-                <button onClick={onEmojiClick} className="h-10 w-10 border border-r-0 border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center justify-center">
+                <button disabled={loading} onClick={onEmojiClick} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#eff3f4] disabled:opacity-40">
                     <Icons.Smiley size={22} weight="bold" />
                 </button>
-                <button onClick={onLocationClick} className="h-10 w-10 border border-r-0 border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors flex items-center justify-center">
+                <button disabled={loading} onClick={onLocationClick} className="flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-[#eff3f4] disabled:opacity-40">
                     <Icons.MapPin size={22} weight="bold" />
                 </button>
-                <button onClick={onSelfDestructClick} className={`h-10 w-10 border border-black transition-colors flex items-center justify-center ${isSelfDestruct ? 'bg-black text-white' : 'text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'}`}>
+                <button disabled={loading} onClick={onSelfDestructClick} className={`flex h-10 w-10 items-center justify-center rounded-full transition-colors disabled:opacity-40 ${isSelfDestruct ? 'bg-[#0f1419] text-white' : 'hover:bg-[#eff3f4]'}`}>
                     <Icons.Clock size={22} weight="bold" />
                 </button>
 
                 {showAddThread && (
-                    <button onClick={onAddThread} className="ml-3 w-10 h-10 flex items-center justify-center border border-black bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors">
+                    <button disabled={loading} onClick={onAddThread} className="ml-3 flex h-10 w-10 items-center justify-center rounded-full bg-white text-[#0f1419] transition-colors hover:bg-[#eff3f4] disabled:opacity-40">
                         <AddThreadIcon size={18} />
                     </button>
                 )}
@@ -63,13 +65,13 @@ const CreatePostToolbar: React.FC<CreatePostToolbarProps> = ({
             <button
                 onClick={onSubmit}
                 disabled={loading || !canSubmit}
-                className={`px-8 h-[40px] border border-black text-[15px] font-black flex items-center justify-center min-w-[100px] transition-colors
+                className={`px-8 h-[40px] rounded-full text-[15px] font-bold flex items-center justify-center min-w-[100px] transition-colors
                     ${loading || !canSubmit
-                        ? 'bg-[var(--bg-secondary)] text-[var(--text-muted)] cursor-not-allowed'
-                        : 'bg-black text-white hover:bg-black'
+                        ? 'bg-[#0f1419]/25 text-white cursor-not-allowed'
+                        : 'bg-[#0f1419] text-white hover:bg-[#272c30]'
                     }`}
             >
-                {loading ? <LoadingSpinner size="sm" /> : 'Post'}
+                {loading ? <LoadingSpinner size="sm" /> : submitLabel}
             </button>
         </div>
     );

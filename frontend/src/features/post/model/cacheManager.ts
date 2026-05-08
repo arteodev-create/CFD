@@ -44,15 +44,16 @@ const saveCache = (cache: GlobalCache) => {
     }
 };
 
-const FEED_CACHE_KEY = 'arteo_feed_posts_cache';
+const FEED_CACHE_KEY = 'arteo_feed_posts_cache_v3';
+const getFeedCacheKey = (feedKey = 'default') => `${FEED_CACHE_KEY}:${feedKey}`;
 
 export const cacheManager = {
     /**
      * Save the full feed post list in a dedicated cache, similar to hot events.
      */
-    setFeedCache: (posts: Post[]) => {
+    setFeedCache: (posts: Post[], feedKey = 'default') => {
         try {
-            localStorage.setItem(FEED_CACHE_KEY, JSON.stringify(posts));
+            localStorage.setItem(getFeedCacheKey(feedKey), JSON.stringify(posts));
         } catch (e) {
             console.warn('Failed to save feed cache', e);
         }
@@ -61,9 +62,9 @@ export const cacheManager = {
     /**
      * Read the saved feed post list.
      */
-    getFeedCache: (): Post[] => {
+    getFeedCache: (feedKey = 'default'): Post[] => {
         try {
-            const stored = localStorage.getItem(FEED_CACHE_KEY);
+            const stored = localStorage.getItem(getFeedCacheKey(feedKey)) || (feedKey === 'default' ? localStorage.getItem(FEED_CACHE_KEY) : null);
             return stored ? JSON.parse(stored) : [];
         } catch (e) {
             return [];
@@ -87,6 +88,8 @@ export const cacheManager = {
                 } as any;
 
                 if (post.uuid) cache.posts[post.uuid] = data;
+                if ((post as any).routeId) cache.posts[(post as any).routeId] = data;
+                if ((post as any).shortId) cache.posts[(post as any).shortId] = data;
             }
         });
 

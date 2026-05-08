@@ -1,186 +1,200 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Icons } from '@shared/ui';
-import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, Icons } from '@shared/ui';
 import { useAlgorithms } from '@features/algorithm/model/AlgorithmContext';
 import { cn } from '@shared/lib';
-import { Button } from '@shared/ui';
+import { postApi } from '@features/post/api';
+import { queryKeys } from '@shared/lib';
+
+const FEED_RANKING_VERSION = 'rank-v8';
 
 interface FeedHeaderProps {
     onAlgoChange?: (algoUuid?: string) => void;
 }
 
 const FeedHeader: React.FC<FeedHeaderProps> = ({ onAlgoChange }) => {
-    const { t } = useTranslation();
-    const { 
-        algorithms, 
-        activeAlgoUuid, 
-        setActiveAlgoUuid,
-        refreshAlgorithms 
+    const {
+        algorithms,
+        activeAlgoUuid,
+        setActiveAlgoUuid
     } = useAlgorithms();
-    
-    const activeAlgo = algorithms.find(a => a.uuid === activeAlgoUuid);
-    
+
     const [isOpen, setIsOpen] = useState(false);
-    const [isSwitching, setIsSwitching] = useState(false);
-    const dropdownRef = useRef<HTMLDivElement>(null);
-    const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
-    // Icon logic consistent with AlgorithmsList
-    const getAlgoIcon = (algo: any, size = 20, isActive = false) => {
-        if (!algo) return <Icons.Sparkles size={size} className="text-zinc-500" />;
-        const name = algo.name.toLowerCase();
-        const color = isActive ? "text-[var(--bg-primary)]" : "text-zinc-500";
-        
-        if (name.includes('brain') || name.includes('ai') || name.includes('standard')) 
-            return <Icons.Butterfly size={size} className={isActive ? color : "text-[var(--text-primary)]"} weight="thin" />;
-        if (name.includes('speed')) 
-            return <Icons.Lightning size={size} className={isActive ? color : "text-amber-500"} weight={isActive ? "fill" : "thin"} />;
-        if (name.includes('pulse') || name.includes('trend')) 
-            return <Icons.Selection size={size} className={isActive ? color : "text-[var(--text-primary)]"} weight="thin" />;
-        
-        return <Icons.Butterfly size={size} className={color} weight="thin" />;
-    };
+    const isPinnedAlgo = (algo: any) => Boolean(algo?.isPinned || algo?.is_pinned);
+    const getPinOrder = (algo: any) => Number(algo?.pinOrder || algo?.pin_order) || 999;
 
-    const toggleDropdown = () => {
-        const nextState = !isOpen;
-        setIsOpen(nextState);
-        // Force a fresh fetch when opening to ensure real-time consistency
-        if (nextState) {
-            refreshAlgorithms();
+    const activeAlgo = algorithms.find((algo: any) => algo.uuid === activeAlgoUuid)
+        || algorithms.find((algo: any) => algo.isActive || algo.is_active);
+
+    const menuAlgorithms = useMemo(() => {
+        const slots = new Map<number, any>();
+
+        algorithms.filter((algo: any) => {
+            const order = getPinOrder(algo);
+            return isPinnedAlgo(algo) && order >= 1 && order <= 3;
+        }).forEach((algo: any) => {
+            const order = getPinOrder(algo);
+            const current = slots.get(order);
+            const isActive = algo.uuid === activeAlgoUuid || algo.isActive || algo.is_active;
+            const currentIsActive = current?.uuid === activeAlgoUuid || current?.isActive || current?.is_active;
+            const isLocalCopy = Boolean(algo.installedFromId || algo.installed_from_id) || algo.isPublic === false || algo.is_public === false;
+            const currentIsLocalCopy = Boolean(current?.installedFromId || current?.installed_from_id) || current?.isPublic === false || current?.is_public === false;
+            const updatedAt = new Date(algo.updatedAt || algo.updated_at || algo.createdAt || algo.created_at || 0).getTime();
+            const currentUpdatedAt = new Date(current?.updatedAt || current?.updated_at || current?.createdAt || current?.created_at || 0).getTime();
+
+            if (
+                !current ||
+                (isActive && !currentIsActive) ||
+                (!currentIsActive && isLocalCopy && !currentIsLocalCopy) ||
+                (!currentIsActive && isLocalCopy === currentIsLocalCopy && updatedAt > currentUpdatedAt)
+            ) {
+                slots.set(order, algo);
+            }
+        });
+
+        const pinnedAlgorithms = Array.from(slots.values()).sort((a: any, b: any) => {
+            const aOrder = getPinOrder(a);
+            const bOrder = getPinOrder(b);
+            if (aOrder !== bOrder) return aOrder - bOrder;
+            return String(a.name || '').localeCompare(String(b.name || ''));
+        });
+        if (!activeAlgo?.uuid || pinnedAlgorithms.some((algo: any) => algo.uuid === activeAlgo.uuid)) {
+            return pinnedAlgorithms;
         }
-    };
+        return [activeAlgo, ...pinnedAlgorithms];
+    }, [activeAlgo, activeAlgoUuid, algorithms]);
 
     useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-                setIsOpen(false);
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => document.removeEventListener('mousedown', handleClickOutside);
-    }, []);
+        menuAlgorithms.forEach((algo: any) => {
+            if (!algo?.uuid || algo.uuid === activeAlgoUuid) return;
+            queryClient.prefetchInfiniteQuery({
+                queryKey: queryKeys.feedByAlgo(`${algo.uuid}:${FEED_RANKING_VERSION}`),
+                queryFn: ({ pageParam = 1 }) => postApi.getFeed({
+                    page: Number(pageParam) || 1,
+                    limit: 90,
+                    algorithmId: algo.uuid
+                }),
+                initialPageParam: 1,
+                getNextPageParam: () => undefined,
+                staleTime: 1000 * 30
+            });
+        });
+    }, [activeAlgoUuid, menuAlgorithms, queryClient]);
 
-    const handleSwitch = async (algo: any) => {
-        if (isSwitching || algo.uuid === activeAlgoUuid) {
+    const getAlgoIcon = (algo: any, size = 20, isActive = false) => {
+        if (!algo) return <Icons.Sparkles size={size} className="text-[#536471]" />;
+        const name = String(algo.name || '').toLowerCase();
+        const className = isActive ? 'text-white' : 'text-[#0f1419]';
+
+        if (name.includes('speed')) {
+            return <Icons.Lightning size={size} className={className} weight="bold" />;
+        }
+        if (name.includes('pulse') || name.includes('trend')) {
+            return <Icons.Selection size={size} className={className} weight="bold" />;
+        }
+        return <Icons.Butterfly size={size} className={className} weight="bold" />;
+    };
+
+    const handleOpenChange = (nextState: boolean) => setIsOpen(nextState);
+
+    const handleSwitch = (algo: any) => {
+        if (algo.uuid === activeAlgoUuid) {
             setIsOpen(false);
             return;
         }
-        setIsSwitching(true);
+
         setIsOpen(false);
-        
-        try {
-            await setActiveAlgoUuid(algo.uuid);
-            if (onAlgoChange) onAlgoChange(algo.uuid);
-        } catch (err) {
-            console.error('[FeedHeader] Failed to switch algo:', err);
-            refreshAlgorithms();
-        } finally {
-            setIsSwitching(false);
-        }
+        setActiveAlgoUuid(algo.uuid);
+        onAlgoChange?.(algo.uuid);
     };
 
     return (
-        <div className="sticky top-0 z-[100] w-full bg-[var(--bg-primary)] border-b border-black">
-            <div className="relative flex h-[60px] w-full items-center justify-center gap-6 px-5">
-                <div className="relative" ref={dropdownRef}>
-                    <Button
-                        variant="ghost"
-                        onClick={toggleDropdown}
-                        className="flex h-10 items-center gap-3 border border-[var(--border-primary)] bg-[var(--bg-primary)] px-4 transition-all active:scale-95 group hover:border-black"
-                    >
-                        <span className="text-[15px] font-bold text-[var(--text-primary)] leading-none tracking-tight">
-                            {activeAlgo?.name || 'Feed'}
-                        </span>
-                        <div className="w-7 h-7 bg-[var(--bg-secondary)] border border-[var(--border-primary)] flex items-center justify-center transition-colors group-hover:border-black">
-                            <Icons.CaretDown 
-                                size={12} 
-                                weight="bold" 
-                                className={cn("text-[var(--text-muted)] transition-transform duration-500", isOpen ? "rotate-180 text-[var(--text-primary)]" : "rotate-0")} 
-                            />
-                        </div>
-                    </Button>
-
-                    {isOpen && (
-                        <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-[260px] bg-[var(--bg-primary)] border border-black z-[200] p-2 overflow-hidden">
-                            <div className="px-3 py-2 flex items-center justify-between">
-                                <span className="text-[11px] font-bold text-[var(--text-muted)]">
-                                    {t('feed.personal_algorithms')}
-                                </span>
-                            </div>
-
-                            <div className="space-y-1 max-h-[300px] overflow-y-auto no-scrollbar">
-                                {(() => {
-                                    const displayAlgos = algorithms.length > 0
-                                        ? algorithms
-                                        : (activeAlgo ? [activeAlgo] : []);
-
-                                    return displayAlgos
-                                        .sort((a: any, b: any) => {
-                                            const pinA = a.isPinned ? 0 : 1;
-                                            const pinB = b.isPinned ? 0 : 1;
-                                            if (pinA !== pinB) return pinA - pinB;
-                                            return (a.pinOrder || 999) - (b.pinOrder || 999);
-                                        })
-                                        .map((algo: any) => {
-                                            const isActive = algo.uuid === activeAlgo?.uuid;
-                                            return (
-                                                <button
-                                                    key={algo.uuid}
-                                                    onClick={() => handleSwitch(algo)}
-                                                    className={cn(
-                                                        "w-full flex items-center p-2.5 rounded-[8px] transition-all active:scale-[0.97]",
-                                                        isActive ? 'bg-[var(--text-primary)] text-[var(--bg-primary)]' : 'hover:bg-[var(--text-primary)]/5 text-[var(--text-primary)]'
-                                                    )}
-                                                >
-                                                    <div className={cn(
-                                                        "w-8 h-8 rounded-[8px] flex items-center justify-center shrink-0 mr-3",
-                                                        isActive ? 'bg-[var(--bg-primary)]/20' : 'bg-[var(--text-primary)]/10'
-                                                    )}>
-                                                        {getAlgoIcon(algo, 16, isActive)}
-                                                    </div>
-                                                    <div className="flex-1 text-left min-w-0">
-                                                        <div className={cn("text-[14px] font-bold leading-tight truncate", isActive ? 'text-[var(--bg-primary)]' : 'text-[var(--text-primary)]')}>
-                                                            {algo.name}
-                                                        </div>
-                                                    </div>
-                                                    {isActive && (
-                                                        <Icons.Check size={14} weight="bold" className="text-[var(--bg-primary)] ml-2" />
-                                                    )}
-                                                </button>
-                                            );
-                                        });
-                                })()}
-                            </div>
-
-                            <div className="mt-2 pt-2 border-t border-[var(--border-primary)] space-y-1">
-                                <button
-                                    disabled
-                                    className="w-full flex items-center p-2.5 rounded-[8px] opacity-50 cursor-not-allowed"
-                                >
-                                    <div className="w-8 h-8 rounded-[8px] bg-[var(--text-primary)]/10 flex items-center justify-center shrink-0 mr-3 text-[var(--text-muted)]">
-                                        <Icons.Plus size={16} weight="bold" />
-                                    </div>
-                                    <span className="text-[13px] font-bold text-[var(--text-muted)]">
-                                        {t('feed.create_new')} · Soon
-                                    </span>
-                                </button>
-
-                                <button
-                                    onClick={() => { setIsOpen(false); navigate('/algorithms'); }}
-                                    className="w-full flex items-center p-2.5 rounded-[8px] hover:bg-[var(--text-primary)]/5 transition-colors group"
-                                >
-                                    <div className="w-8 h-8 rounded-[8px] bg-[var(--text-primary)]/10 flex items-center justify-center shrink-0 mr-3 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
-                                        <Icons.Books size={16} weight="bold" />
-                                    </div>
-                                    <span className="text-[13px] font-bold text-[var(--text-muted)] group-hover:text-[var(--text-primary)]">
-                                        Algorithm list
-                                    </span>
-                                </button>
-                            </div>
-                        </div>
-                    )}
+        <div className="sticky top-0 z-[100] w-full border-b border-[#eff3f4] bg-white/90 backdrop-blur-md">
+            <div className="relative flex min-h-[56px] w-full items-center justify-between px-4">
+                <div className="min-w-0">
+                    <h1 className="text-[20px] font-black leading-none text-[#0f1419]">Home</h1>
+                    <p className="mt-1 truncate text-[12px] font-semibold text-[#536471]">
+                        {activeAlgo?.name || 'Latest posts'}
+                    </p>
                 </div>
+
+                <DropdownMenu modal={false} open={isOpen} onOpenChange={handleOpenChange}>
+                    <DropdownMenuTrigger asChild>
+                        <button
+                            type="button"
+                            className="group flex h-9 items-center justify-center gap-1 rounded-full border border-[#eff3f4] bg-white px-4 text-[14px] font-bold text-[#0f1419] transition-colors hover:bg-[#f7f9f9]"
+                        >
+                            <span className="max-w-[140px] truncate leading-none">
+                                {activeAlgo?.name || 'Feed'}
+                            </span>
+                            <Icons.CaretDown
+                                size={16}
+                                weight="bold"
+                                className={cn('text-[#0f1419] transition-transform duration-200', isOpen ? 'rotate-180' : 'rotate-0')}
+                            />
+                        </button>
+                    </DropdownMenuTrigger>
+
+                    <DropdownMenuContent
+                        align="end"
+                        sideOffset={8}
+                        className="z-[1000] w-[300px] rounded-[16px] border-[#eff3f4] bg-white p-1 shadow-xl"
+                    >
+                        <div className="px-4 py-3">
+                            <div className="text-[15px] font-black leading-tight text-[#0f1419]">Choose feed</div>
+                            <div className="mt-0.5 text-[12px] font-bold text-[#536471]">Home uses the selected algorithm.</div>
+                        </div>
+
+                        <div className="no-scrollbar max-h-[320px] overflow-y-auto">
+                            {menuAlgorithms.length === 0 ? (
+                                <div className="px-3 py-6 text-center text-[13px] font-medium text-[#536471]">
+                                    Pin feeds to show them here
+                                </div>
+                            ) : (
+                                menuAlgorithms.map((algo: any) => {
+                                    const isActive = algo.uuid === activeAlgo?.uuid;
+                                    const pinOrder = getPinOrder(algo);
+                                    return (
+                                        <DropdownMenuItem
+                                            key={algo.uuid || algo.name}
+                                            onClick={() => handleSwitch(algo)}
+                                            className={cn(
+                                                'flex w-full cursor-pointer items-center rounded-[12px] px-3 py-3 transition-colors active:scale-[0.99] focus:bg-[#f7f9f9]',
+                                                isActive ? 'bg-[#0f1419] text-white focus:bg-[#0f1419] focus:text-white' : 'text-[#0f1419]'
+                                            )}
+                                        >
+                                            <div className={cn(
+                                                'mr-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
+                                                isActive ? 'bg-white/20' : 'bg-[#eff3f4]'
+                                            )}>
+                                                {getAlgoIcon(algo, 16, isActive)}
+                                            </div>
+                                            <div className="min-w-0 flex-1 text-left">
+                                                <div className={cn(
+                                                    'truncate text-[14px] font-bold leading-tight',
+                                                    isActive ? 'text-white' : 'text-[#0f1419]'
+                                                )}>
+                                                    {algo.name}
+                                                </div>
+                                                <div className={cn(
+                                                    'mt-0.5 text-[11px] font-black leading-tight',
+                                                    isActive ? 'text-white/70' : 'text-[#536471]'
+                                                )}>
+                                                    {pinOrder === 999 ? (isActive ? 'Current feed' : 'Feed') : `Home #${pinOrder}`}
+                                                </div>
+                                            </div>
+                                            {isActive && (
+                                                <Icons.Check size={14} weight="bold" className="ml-2 text-white" />
+                                            )}
+                                        </DropdownMenuItem>
+                                    );
+                                })
+                            )}
+                        </div>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
         </div>
     );

@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { Binoculars, X, Users } from '@phosphor-icons/react';
+import { Binoculars, Hash, X, Users } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
 import MainLayout from '@widgets/layout/MainLayout';
 import PageHeader from '@widgets/layout/PageHeader';
@@ -8,7 +8,7 @@ import { Icons } from '@shared/ui';
 
 import { searchApi } from '@features/search/api';
 import { PostCard } from '@features/post';
-import { LoadingSpinner } from '@shared/ui';
+import { FeedSkeleton } from '@shared/ui';
 import { SEO } from '@shared/ui';
 import { EmptyState } from '@shared/ui';
 import { Avatar } from '@shared/ui';
@@ -16,6 +16,7 @@ import { Tabs, TabItem } from '@shared/ui';
 
 import { EMPTY_STATE_CODES } from '@constants/emptyStates';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { Virtuoso } from 'react-virtuoso';
 import { postApi } from '@features/post/api';
 import { queryKeys } from '@shared/lib';
 import { useAuth } from '@entities/session/model';
@@ -37,6 +38,13 @@ const SearchPage = () => {
     const [results, setResults] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(false);
     const [discoveryAlgoUuid, setDiscoveryAlgoUuid] = useState<string | null>(null);
+    const [recentSearches, setRecentSearches] = useState<string[]>([]);
+    const [suggestions, setSuggestions] = useState<any>(null);
+    const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null);
+
+    useEffect(() => {
+        setScrollParent(document.querySelector('[data-main-scroll-container="true"]') as HTMLElement | null);
+    }, []);
 
     // --- Discovery Data ---
     const { data: trendingResponse, isLoading: isTrendingLoading } = useQuery({
@@ -97,6 +105,36 @@ const SearchPage = () => {
     });
 
     const explorePosts = exploreData?.pages.flatMap((page: any) => page?.data?.posts || []) || [];
+    const loadNextExplorePage = useCallback(() => {
+        if (hasExploreNextPage) fetchExploreNextPage();
+    }, [fetchExploreNextPage, hasExploreNextPage]);
+
+    useEffect(() => {
+        try {
+            setRecentSearches(JSON.parse(localStorage.getItem('arteo:recent-searches') || '[]'));
+        } catch {
+            setRecentSearches([]);
+        }
+    }, []);
+
+    useEffect(() => {
+        const next = inputValue.trim();
+        if (next.length < 2 || next === query) {
+            setSuggestions(null);
+            return;
+        }
+
+        const timer = setTimeout(async () => {
+            try {
+                const response = await searchApi.searchAll(next);
+                if (response.success) setSuggestions(response.data);
+            } catch {
+                setSuggestions(null);
+            }
+        }, 120);
+
+        return () => clearTimeout(timer);
+    }, [inputValue, query]);
 
     useEffect(() => {
         if (!query.trim()) {
@@ -126,8 +164,13 @@ const SearchPage = () => {
 
     const handleSearch = (e: React.FormEvent) => {
         e.preventDefault();
-        if (inputValue.trim()) {
-            setSearchParams({ q: inputValue, tab });
+        const nextQuery = inputValue.trim();
+        if (nextQuery) {
+            const nextRecent = [nextQuery, ...recentSearches.filter(item => item.toLowerCase() !== nextQuery.toLowerCase())].slice(0, 8);
+            setRecentSearches(nextRecent);
+            localStorage.setItem('arteo:recent-searches', JSON.stringify(nextRecent));
+            setSuggestions(null);
+            setSearchParams({ q: nextQuery, tab });
         }
     };
 
@@ -152,9 +195,7 @@ const SearchPage = () => {
         if (!query && !isLoading) {
             if (isTrendingLoading || isRecoLoading) {
                 return (
-                    <div className="flex flex-col items-center justify-center min-h-[70vh] w-full">
-                        <LoadingSpinner />
-                    </div>
+                    <FeedSkeleton count={4} />
                 );
             }
 
@@ -198,7 +239,7 @@ const SearchPage = () => {
                                                 <Icons.Butterfly size={20} weight="thin" />
                                             </div>
                                             <div className="flex flex-col">
-                                                <h4 className="text-[16px] font-bold text-[var(--text-primary)] tracking-tight">Community Pulse</h4>
+                                                <h4 className="text-[16px] font-bold text-[var(--text-primary)] tracking-tight">{algoName}</h4>
                                                 <p className="text-[13px] font-bold text-[var(--text-muted)]">
                                                     Powered by <span className="text-[var(--text-primary)] font-bold">{algoName}</span> (@{algoAuthorUsername})
                                                 </p>
@@ -207,27 +248,25 @@ const SearchPage = () => {
                                     </div>
                                 );
                             })()}
-                            <div className="flex flex-col">
-                                {explorePosts.map((post: any) => (
-                                    <PostCard key={post.uuid} post={post} />
-                                ))}
-                            </div>
-                            {hasExploreNextPage && (
-                                <div className="p-6 text-center">
-                                    <button 
-                                        onClick={() => fetchExploreNextPage()}
-                                        className="h-11 border border-black px-5 text-[13px] font-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors"
-                                    >
-                                        {t('common.load_more')}
-                                    </button>
-                                </div>
-                            )}
+                            <VirtualPostList
+                                posts={explorePosts}
+                                scrollParent={scrollParent}
+                                onEndReached={loadNextExplorePage}
+                                footer={hasExploreNextPage ? (
+                                    <div className="p-6 text-center">
+                                        <button
+                                            onClick={() => fetchExploreNextPage()}
+                                            className="h-11 border border-black px-5 text-[13px] font-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors"
+                                        >
+                                            {t('common.load_more')}
+                                        </button>
+                                    </div>
+                                ) : null}
+                            />
                         </div>
                     )}
                     {isExploreLoading && discoveryAlgoUuid && (
-                        <div className="flex flex-col items-center justify-center min-h-[40vh] w-full">
-                            <LoadingSpinner />
-                        </div>
+                        <FeedSkeleton count={3} className="min-h-[40vh]" />
                     )}
                 </div>
             );
@@ -235,13 +274,14 @@ const SearchPage = () => {
 
         if (isLoading) {
             return (
-                <div className="flex flex-col items-center justify-center min-h-[60vh] w-full">
-                    <LoadingSpinner />
-                </div>
+                <FeedSkeleton count={4} />
             );
         }
 
-        const hasResults = (results?.posts?.length > 0) || (results?.users?.length > 0);
+        const hasResults = (results?.posts?.length > 0)
+            || (results?.users?.length > 0)
+            || (results?.hashtags?.length > 0)
+            || (results?.feeds?.length > 0);
 
         if (!hasResults) {
             return (
@@ -284,9 +324,51 @@ const SearchPage = () => {
                         ))}
                     </div>
                 )}
-                {results?.posts?.map((post: any) => (
-                    <PostCard key={post.uuid} post={post} />
-                ))}
+                {results?.hashtags?.length > 0 && (
+                    <div className="flex flex-col border-b border-black">
+                        <div className="px-6 py-4 flex items-center gap-2 border-b border-black text-[12px] font-black uppercase tracking-wide text-[var(--text-muted)]">
+                            <Hash size={16} weight="bold" />
+                            <span>{t('search.tab_hashtags')}</span>
+                        </div>
+                        {results.hashtags.map((hashtag: any) => (
+                            <button
+                                key={hashtag.name || hashtag.uuid}
+                                type="button"
+                                onClick={() => {
+                                    const tag = hashtag.name?.startsWith('#') ? hashtag.name : `#${hashtag.name}`;
+                                    setInputValue(tag);
+                                    setSearchParams({ q: tag, tab: 'posts' });
+                                }}
+                                className="px-6 py-4 text-left border-b border-[var(--border-primary)] last:border-b-0 hover:bg-[var(--bg-secondary)] transition-colors"
+                            >
+                                <span className="block text-[15px] font-black text-[var(--text-primary)]">#{hashtag.name}</span>
+                                <span className="text-[13px] font-bold text-[var(--text-muted)]">{hashtag.useCount || hashtag.count || 0} posts</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {results?.feeds?.length > 0 && (
+                    <div className="flex flex-col border-b border-black">
+                        <div className="px-6 py-4 flex items-center gap-2 border-b border-black text-[12px] font-black uppercase tracking-wide text-[var(--text-muted)]">
+                            <Icons.Butterfly size={16} weight="bold" />
+                            <span>Feeds</span>
+                        </div>
+                        {results.feeds.map((feed: any) => (
+                            <button
+                                key={feed.uuid}
+                                type="button"
+                                onClick={() => navigate(`/feeds/${feed.uuid}`)}
+                                className="px-6 py-4 text-left border-b border-[var(--border-primary)] last:border-b-0 hover:bg-[var(--bg-secondary)] transition-colors"
+                            >
+                                <span className="block text-[15px] font-black text-[var(--text-primary)]">{feed.name}</span>
+                                <span className="line-clamp-2 text-[13px] font-bold text-[var(--text-muted)]">{feed.description || feed.shortDescription}</span>
+                            </button>
+                        ))}
+                    </div>
+                )}
+                {results?.posts?.length > 0 && (
+                    <VirtualPostList posts={results.posts} scrollParent={scrollParent} />
+                )}
             </div>
         );
     };
@@ -350,6 +432,51 @@ const SearchPage = () => {
                                         <X size={16} weight="bold" />
                                     </button>
                                 )}
+                                {(suggestions || (!query && recentSearches.length > 0)) && (
+                                    <div className="absolute left-0 right-0 top-[52px] z-50 border border-black bg-white shadow-[4px_4px_0_rgba(0,0,0,0.16)]">
+                                        {suggestions?.users?.slice(0, 3).map((item: any) => (
+                                            <button
+                                                key={`user-${item.uuid}`}
+                                                type="button"
+                                                onClick={() => navigate(`/${item.username}`)}
+                                                className="flex w-full items-center gap-3 border-b border-[var(--border-primary)] px-4 py-3 text-left hover:bg-[var(--bg-secondary)]"
+                                            >
+                                                <Avatar src={item.avatar} username={item.username} seed={item.uuid} size={32} />
+                                                <span className="min-w-0 truncate text-[13px] font-black">@{item.username}</span>
+                                            </button>
+                                        ))}
+                                        {suggestions?.hashtags?.slice(0, 3).map((item: any) => (
+                                            <button
+                                                key={`tag-${item.name}`}
+                                                type="button"
+                                                onClick={() => {
+                                                    const tag = `#${item.name}`;
+                                                    setInputValue(tag);
+                                                    setSearchParams({ q: tag, tab: 'posts' });
+                                                    setSuggestions(null);
+                                                }}
+                                                className="flex w-full items-center gap-3 border-b border-[var(--border-primary)] px-4 py-3 text-left hover:bg-[var(--bg-secondary)]"
+                                            >
+                                                <Hash size={18} weight="bold" />
+                                                <span className="min-w-0 truncate text-[13px] font-black">#{item.name}</span>
+                                            </button>
+                                        ))}
+                                        {!suggestions && recentSearches.map(item => (
+                                            <button
+                                                key={item}
+                                                type="button"
+                                                onClick={() => {
+                                                    setInputValue(item);
+                                                    setSearchParams({ q: item, tab: 'all' });
+                                                }}
+                                                className="flex w-full items-center gap-3 border-b border-[var(--border-primary)] px-4 py-3 text-left last:border-b-0 hover:bg-[var(--bg-secondary)]"
+                                            >
+                                                <Binoculars size={18} weight="bold" />
+                                                <span className="min-w-0 truncate text-[13px] font-black">{item}</span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
                             </form>
                         </div>
 
@@ -393,5 +520,33 @@ const SearchPage = () => {
         </MainLayout>
     );
 };
+
+const VirtualPostList = ({
+    posts,
+    scrollParent,
+    onEndReached,
+    footer
+}: {
+    posts: any[];
+    scrollParent: HTMLElement | null;
+    onEndReached?: () => void;
+    footer?: React.ReactNode;
+}) => (
+    <Virtuoso
+        customScrollParent={scrollParent || undefined}
+        data={posts}
+        computeItemKey={(index, post: any) => post?.uuid || `search-post-${index}`}
+        increaseViewportBy={{ top: 700, bottom: 1200 }}
+        overscan={{ main: 600, reverse: 300 }}
+        endReached={onEndReached}
+        rangeChanged={(range) => {
+            if (onEndReached && range.endIndex >= posts.length - 5) onEndReached();
+        }}
+        itemContent={(_index, post: any) => <PostCard post={post} />}
+        components={{
+            Footer: () => <>{footer}</>
+        }}
+    />
+);
 
 export default SearchPage;

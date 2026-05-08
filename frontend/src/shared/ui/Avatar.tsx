@@ -2,10 +2,10 @@ import React from 'react';
 import * as AvatarPrimitive from '@radix-ui/react-avatar';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { User } from 'lucide-react';
-import { cn } from '@shared/lib';
+import { cn, getImageUrl } from '@shared/lib';
 
 const avatarVariants = cva(
-  'relative flex shrink-0 overflow-hidden transition-all duration-300 select-none outline-none',
+  'relative flex shrink-0 overflow-hidden select-none outline-none',
   {
     variants: {
       size: {
@@ -17,7 +17,7 @@ const avatarVariants = cva(
         '2xl': 'h-24 w-24',
       },
       shape: {
-        circle: 'rounded-[8px]',
+        circle: 'rounded-full',
         ai: 'rounded-[8px] border-white/10',
       }
     },
@@ -47,6 +47,7 @@ const Avatar = React.forwardRef<
   const isCustomSize = typeof size === 'number';
   const sizeToken = isCustomSize ? 'custom' : (size || 'md');
   const customSizeStyle = isCustomSize ? { width: size, height: size } : {};
+  const resolvedSrc = getImageUrl(src);
 
   return (
     <div className="relative inline-flex flex-shrink-0 outline-none">
@@ -59,8 +60,8 @@ const Avatar = React.forwardRef<
         {...props}
       >
         <AvatarPrimitive.Image
-          src={src || undefined}
-          className="aspect-square h-full w-full object-cover transition-opacity duration-300"
+          src={resolvedSrc || undefined}
+          className="aspect-square h-full w-full object-cover"
           loading={loading}
         />
 

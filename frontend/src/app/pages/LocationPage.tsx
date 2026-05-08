@@ -16,7 +16,7 @@ import { Button } from '@shared/ui';
 import { Tabs } from '@shared/ui';
 import { EmptyState } from '@shared/ui';
 import { EMPTY_STATE_CODES } from '@constants/emptyStates';
-import { LoadingSpinner } from '@shared/ui';
+import { getPostRouteId } from '@shared/lib';
 
 // Fix leaflet default icon
 delete (L.Icon.Default.prototype as any)._getIconUrl;
@@ -184,8 +184,12 @@ const LocationPage: React.FC = () => {
         />        {/* Posts grid */}
         <div className="py-4">
           {loading ? (
-            <div className="flex flex-col items-center justify-center min-h-[70vh] w-full">
-                <LoadingSpinner size="lg" label="Arteo is finding posts in this area..." />
+            <div className="py-10">
+                <EmptyState
+                    type={EMPTY_STATE_CODES.SEARCH_EMPTY}
+                    title={t('location_page.no_posts')}
+                    description={t('common.loading') || 'Checking posts...'}
+                />
             </div>
           ) : postsWithMedia.length > 0 ? (
             <div className="grid grid-cols-3 gap-0.5">
@@ -196,7 +200,7 @@ const LocationPage: React.FC = () => {
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: i * 0.03 }}
                   className="relative aspect-square bg-zinc-50 overflow-hidden cursor-pointer group"
-                  onClick={() => navigate(`/p/${post.uuid}`)}
+                  onClick={() => navigate(`/${post.user?.username || 'post'}/status/${getPostRouteId(post.uuid, post.routeId, post.shortId)}`)}
                 >
                   <img
                     src={post.media![0].url}
@@ -238,7 +242,7 @@ const LocationPage: React.FC = () => {
               <div
                 key={post.uuid}
                 className="border border-zinc-100 rounded-[8px] p-4 cursor-pointer hover:bg-zinc-50 transition-colors"
-                onClick={() => navigate(`/p/${post.uuid}`)}
+                onClick={() => navigate(`/${post.user?.username || 'post'}/status/${getPostRouteId(post.uuid, post.routeId, post.shortId)}`)}
               >
                 <div className="flex items-center gap-3 mb-3">
                   <Avatar 
@@ -262,4 +266,3 @@ const LocationPage: React.FC = () => {
 };
 
 export default LocationPage;
-

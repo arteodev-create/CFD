@@ -82,7 +82,8 @@ const getFeedSchema = z.object({
     location: z.string().optional(),
     topic: z.string().optional(),
     sort: z.enum(['newest', 'popular', 'trending']).optional().default('newest'),
-    algorithmId: z.string().uuid().optional().or(z.string().optional()) // Support UUID or special strings
+    algorithmId: z.string().uuid().optional().or(z.string().optional()), // Support UUID or special strings
+    refresh: z.coerce.number().optional()
 });
 
 module.exports = {

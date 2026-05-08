@@ -80,7 +80,7 @@ export const useAuthStore = create<AuthStore>()(
                     isAuthenticated: false,
                     isLoading: false
                 });
-                window.location.href = '/login';
+                window.location.href = '/flow/login';
             },
 
             updateUser: (user) => {
@@ -90,22 +90,15 @@ export const useAuthStore = create<AuthStore>()(
             refreshProfile: async () => {
                 const token = get().token || tokenStorage.getAccessToken();
                 
-                // Initialize loading state if it is not present.
                 set({ isLoading: true });
 
                 if (!token) {
-                    // Add a short delay so the flash logo has time to appear before hiding.
-                    await new Promise(resolve => setTimeout(resolve, 800));
                     set({ isLoading: false });
                     return;
                 }
 
                 try {
-                    // Keep the logo visible for at least one second for a more polished feel.
-                    const [response] = await Promise.all([
-                        IdentityService.getProfile(),
-                        new Promise(resolve => setTimeout(resolve, 1200))
-                    ]);
+                    const response = await IdentityService.getProfile();
 
                     if (response.success && response.data) {
                         const userData = (response.data as any).user || response.data;
@@ -146,6 +139,7 @@ export const useAuthStore = create<AuthStore>()(
                         isAuthenticated: false,
                         isLoading: false
                     });
+                    window.location.href = '/flow/login';
                 }
             }
         }),
@@ -164,10 +158,7 @@ export const useAuthStore = create<AuthStore>()(
                 } else if (state?.isAuthenticated) {
                     state.refreshSession();
                 } else {
-                    // If there is no persisted token, end loading shortly so the landing page can render.
-                    setTimeout(() => {
-                        useAuthStore.getState().setLoading(false);
-                    }, 1000);
+                    useAuthStore.getState().setLoading(false);
                 }
             }
         }

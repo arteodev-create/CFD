@@ -15,10 +15,12 @@ interface HelpCenterLayoutProps {
 }
 
 const legalPages = [
+  { label: 'About', href: '/about' },
   { label: 'Privacy', href: '/privacy' },
   { label: 'Terms', href: '/terms' },
-  { label: 'About', href: '/about' },
-  { label: 'Help', href: '/help/contact' },
+  { label: 'Help', href: '/help' },
+  { label: 'Developers', href: '/developers' },
+  { label: 'Status', href: '/status' },
 ];
 
 const HelpCenterLayout: React.FC<HelpCenterLayoutProps> = ({
@@ -33,7 +35,7 @@ const HelpCenterLayout: React.FC<HelpCenterLayoutProps> = ({
   const navigate = useNavigate();
 
   return (
-    <div className="h-screen bg-[var(--bg-primary)] flex flex-col lg:flex-row overflow-hidden transition-colors duration-300">
+    <div className="h-screen bg-[#f7f9f9] flex flex-col lg:flex-row overflow-hidden text-[#0f1419] transition-colors duration-300">
       <SEO
         title={pageTitle || 'Arteo Social'}
         description={metaDescription}
@@ -41,33 +43,33 @@ const HelpCenterLayout: React.FC<HelpCenterLayoutProps> = ({
         jsonLd={jsonLd}
       />
 
-      <div className="hidden lg:flex flex-col w-[300px] xl:w-[360px] flex-shrink-0 bg-[var(--bg-secondary)] border-r border-[var(--border-primary)] h-full p-10 justify-between overflow-y-auto scrollbar-hide">
+      <div className="hidden lg:flex flex-col w-[300px] xl:w-[360px] flex-shrink-0 bg-white border-r border-[#eff3f4] h-full p-10 justify-between overflow-y-auto scrollbar-hide">
         <div>
           <button
             onClick={() => navigate('/')}
             className="flex items-center gap-4 mb-16 active:scale-95 transition-transform"
           >
-            <Logo size={40} color="var(--text-primary)" />
-            <span className="text-[22px] font-bold tracking-tighter text-[var(--text-primary)] font-display">Arteo</span>
+            <Logo size={40} color="#0f1419" />
+            <span className="text-[22px] font-black tracking-normal text-[#0f1419]">Arteo</span>
           </button>
 
           <div className="mb-10">
-            <p className="text-[13px] font-bold text-[var(--text-muted)] mb-4 font-readable">Legal</p>
+            <p className="text-[12px] font-black uppercase tracking-[0.16em] text-[#71767b] mb-4">Explore</p>
             <nav className="space-y-1">
               {legalPages.map((page) => (
                 <Link
                   key={page.href}
                   to={page.href}
-                  className={`flex items-center gap-3 px-4 py-3 rounded-[8px] text-[14px] font-bold transition-none active:bg-[var(--bg-primary)]/50 font-readable ${
+                  className={`flex items-center gap-3 px-4 py-3 rounded-[8px] text-[14px] font-bold transition-colors active:bg-[#eff3f4] ${
                     location.pathname === page.href
-                      ? 'bg-[var(--bg-primary)] text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)]'
+                      ? 'bg-[#eff3f4] text-[#0f1419]'
+                      : 'text-[#536471] hover:bg-[#f7f9f9] hover:text-[#0f1419]'
                   }`}
                 >
                   {location.pathname === page.href && (
                     <motion.div
                       layoutId="legal-nav-indicator"
-                      className="w-1 h-4 bg-[var(--text-primary)] rounded-[0px] flex-shrink-0"
+                      className="w-1 h-4 bg-[#1d9bf0] rounded-full flex-shrink-0"
                       transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                     />
                   )}
@@ -79,13 +81,13 @@ const HelpCenterLayout: React.FC<HelpCenterLayoutProps> = ({
 
           {sections.length > 0 && (
             <div>
-              <p className="text-[13px] font-bold text-[var(--text-muted)] mb-4 font-readable">Contents</p>
+              <p className="text-[12px] font-black uppercase tracking-[0.16em] text-[#71767b] mb-4">Contents</p>
               <nav className="space-y-1">
                 {sections.map((section) => (
                   <a
                     key={section.id}
                     href={`#${section.id}`}
-                    className="block text-[13px] font-bold text-[var(--text-muted)] py-2 px-4 rounded-[8px] transition-none active:bg-[var(--bg-primary)] active:text-[var(--text-primary)] font-readable"
+                    className="block text-[13px] font-bold text-[#536471] py-2 px-4 rounded-[8px] transition-colors hover:bg-[#f7f9f9] hover:text-[#0f1419] active:bg-[#eff3f4]"
                   >
                     {section.title}
                   </a>
@@ -103,38 +105,38 @@ const HelpCenterLayout: React.FC<HelpCenterLayoutProps> = ({
                 href={link.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-all duration-300 hover:scale-110"
+                className="text-[#536471] hover:text-[#0f1419] transition-all duration-300 hover:scale-110"
                 title={link.name}
               >
                 {link.icon(18)}
               </a>
             ))}
           </div>
-          <p className="text-[12px] font-bold text-[var(--text-muted)] font-readable uppercase tracking-widest">
+          <p className="text-[12px] font-bold text-[#71767b] uppercase tracking-widest">
             (c) 2026 Arteo Platform
           </p>
         </div>
       </div>
 
-      <div className="flex-1 bg-[var(--bg-primary)] h-full overflow-y-auto">
-        <div className="lg:hidden sticky top-0 z-50 bg-[var(--bg-primary)]  border-b border-[var(--border-primary)]">
-          <div className="px-6 h-[64px] flex items-center justify-between">
+      <div className="flex-1 bg-[#f7f9f9] h-full overflow-y-auto">
+        <div className="lg:hidden sticky top-0 z-50 bg-white/95 border-b border-[#eff3f4] backdrop-blur-md">
+          <div className="px-5 h-[64px] flex items-center justify-between">
             <button
               onClick={() => navigate('/')}
               className="flex items-center gap-3 active:scale-95 transition-transform"
             >
-              <Logo size={28} color="var(--text-primary)" />
-              <span className="text-[18px] font-bold tracking-tighter text-[var(--text-primary)] font-display">Arteo</span>
+              <Logo size={28} color="#0f1419" />
+              <span className="text-[18px] font-black tracking-normal text-[#0f1419]">Arteo</span>
             </button>
-            <nav className="flex items-center gap-4">
-              {legalPages.slice(0, 2).map((page) => (
+            <nav className="flex min-w-0 items-center gap-4 overflow-x-auto">
+              {legalPages.map((page) => (
                 <Link
                   key={page.href}
                   to={page.href}
                   className={`text-[13px] font-bold transition-none ${
                     location.pathname === page.href
-                      ? 'text-[var(--text-primary)]'
-                      : 'text-[var(--text-muted)]'
+                      ? 'text-[#0f1419]'
+                      : 'text-[#536471]'
                   }`}
                 >
                   {page.label}
@@ -144,7 +146,7 @@ const HelpCenterLayout: React.FC<HelpCenterLayoutProps> = ({
           </div>
         </div>
 
-        <div className="max-w-[720px] mx-auto px-6 md:px-12 xl:px-16 py-16 pb-40">
+        <div className="max-w-[780px] mx-auto px-5 md:px-10 xl:px-14 py-12 md:py-16 pb-40">
           {children}
         </div>
       </div>

@@ -12,8 +12,7 @@ const {
     buildInboxUrl,
     buildOutboxUrl,
     normalizeDomain,
-    normalizeUsername,
-    parseHandle
+    normalizeUsername
 } = require('./IdentityHandle');
 
 const AuthService = require('./auth/Auth.Service');
@@ -47,15 +46,19 @@ class IdentificationService {
 
     async revokeSession(userId, sid) { 
         // Logic: Chỉ chủ sở hữu mới có quyền thu hồi session
-        return await Repository.revokeSession(sid); 
+        return await Repository.revokeSession(userId, sid); 
     }
 
     // --- Identity Establishment (Registration) ---
 
     async establishIdentity(data) {
-        const parsedHandle = parseHandle(data.username, data.domain || DEFAULT_DOMAIN);
-        const username = normalizeUsername(parsedHandle.username);
-        const identityDomain = normalizeDomain(parsedHandle.domain);
+        const rawUsername = String(data.username || '').trim().replace(/^@/, '');
+        if (!/^[a-zA-Z0-9_]{3,50}$/.test(rawUsername)) {
+            throw new AppError('Username can only contain letters, numbers, and underscores.', 400, ErrorCodes.AUTH_INVALID_CREDS);
+        }
+
+        const username = normalizeUsername(rawUsername);
+        const identityDomain = normalizeDomain(DEFAULT_DOMAIN);
         const { email, credential, fullName, language = 'vi' } = data;
         
         Logger.info('[Identity:Establish] Incoming registration data:', { username, identityDomain, email, fullName });

@@ -7,36 +7,68 @@ import { useTranslation } from 'react-i18next';
 
 interface PollDisplayProps {
     poll: Poll;
-    onVote?: (optionUuid: string) => void;
+    onVote?: (optionUuid: string) => Promise<void> | void;
 }
 
 const PollDisplay: React.FC<PollDisplayProps> = ({ poll, onVote }) => {
     const { t } = useTranslation();
     const [voted, setVoted] = useState(!!poll.userVoteOptionId);
+    const [selectedOptionId, setSelectedOptionId] = useState<string | undefined>(poll.userVoteOptionId);
+    const [pendingOptionId, setPendingOptionId] = useState<string | null>(null);
+    const [optimisticCounts, setOptimisticCounts] = useState<Record<string, number>>({});
 
-    const totalVotes = poll.options.reduce((sum, opt) => sum + (opt.voteCount || 0), 0);
+    const getOptionVotes = (optionUuid: string, fallback = 0) => optimisticCounts[optionUuid] ?? fallback;
+    const totalVotes = poll.options.reduce((sum, opt) => sum + getOptionVotes(opt.uuid, opt.voteCount || 0), 0);
     const isExpired = new Date(poll.expiresAt) < new Date();
 
     useEffect(() => {
         setVoted(!!poll.userVoteOptionId);
+        setSelectedOptionId(poll.userVoteOptionId);
+        setOptimisticCounts({});
     }, [poll.userVoteOptionId]);
 
-    const handleVote = (optionUuid: string) => {
-        if (isExpired) return;
+    const handleVote = async (optionUuid: string) => {
+        if (isExpired || pendingOptionId || selectedOptionId === optionUuid) return;
+        const previousSelected = selectedOptionId;
+        const previousVoted = voted;
+        const previousCounts = optimisticCounts;
+
         setVoted(true);
-        if (onVote) onVote(optionUuid);
+        setSelectedOptionId(optionUuid);
+        setPendingOptionId(optionUuid);
+        setOptimisticCounts((counts) => {
+            const nextCounts = { ...counts };
+            if (previousSelected) {
+                const previousBase = getOptionVotes(previousSelected, poll.options.find((option) => option.uuid === previousSelected)?.voteCount || 0);
+                nextCounts[previousSelected] = Math.max(0, previousBase - 1);
+            }
+            const currentBase = getOptionVotes(optionUuid, poll.options.find((option) => option.uuid === optionUuid)?.voteCount || 0);
+            nextCounts[optionUuid] = currentBase + 1;
+            return nextCounts;
+        });
+
+        try {
+            await onVote?.(optionUuid);
+        } catch {
+            setSelectedOptionId(previousSelected);
+            setVoted(previousVoted);
+            setOptimisticCounts(previousCounts);
+        } finally {
+            setPendingOptionId(null);
+        }
     };
 
     return (
         <div className="my-4 space-y-2.5">
             {poll.options.map((option) => {
-                const percentage = totalVotes > 0 ? Math.round(((option.voteCount || 0) / totalVotes) * 100) : 0;
-                const isUserChoice = poll.userVoteOptionId === option.uuid;
+                const optionVotes = getOptionVotes(option.uuid, option.voteCount || 0);
+                const percentage = totalVotes > 0 ? Math.round((optionVotes / totalVotes) * 100) : 0;
+                const isUserChoice = selectedOptionId === option.uuid;
 
                 return (
                     <button
                         key={option.uuid}
-                        disabled={isExpired}
+                        disabled={isExpired || Boolean(pendingOptionId) || isUserChoice}
                         onClick={() => handleVote(option.uuid)}
                         className={`relative w-full group overflow-hidden rounded-[8px] border transition-all duration-300 ${isUserChoice
                             ? 'border-[var(--text-primary)] bg-[var(--bg-primary)]'

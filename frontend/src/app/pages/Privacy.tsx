@@ -1,80 +1,57 @@
-import React, { useMemo } from 'react';
-import { Helmet } from 'react-helmet-async';
-import { useTranslation } from 'react-i18next';
-import HelpCenterLayout from '@widgets/layout/HelpCenterLayout';
+import React from 'react';
+import SimpleInfoPage from './SimpleInfoPage';
 
-const Privacy: React.FC = () => {
-  const { t } = useTranslation();
+const title = 'Privacy Policy';
+const subtitle = 'Learn what Arteo collects, how account and post data is used, and the controls available for privacy, security, and profile visibility.';
 
-  const sections = useMemo(() => [
-    { id: 'intro', title: t('privacy_page.sections.intro.title') },
-    { id: 'collection', title: t('privacy_page.sections.collection.title') },
-    { id: 'security', title: t('privacy_page.sections.security.title') },
-    { id: 'contact', title: t('privacy_page.sections.contact.title') },
-  ], [t]);
-
-  const contentKeys = ['intro', 'collection', 'security', 'contact'] as const;
-
-  return (
-    <HelpCenterLayout
-      pageTitle={t('privacy_page.title')}
-      metaDescription={t('privacy_page.subtitle')}
-      sections={sections}
-    >
-      <Helmet>
-        <title>{t('privacy_page.title')} | Arteo</title>
-      </Helmet>
-
-      {/* Hero */}
-      <div className="mb-14 pb-14 border-b border-[var(--border-primary)]">
-        <h1 className="text-[32px] font-bold tracking-tighter text-[var(--text-primary)] leading-tight font-display mb-4">
-           {t('privacy_page.title')}
-        </h1>
-        <p className="text-[16px] text-[var(--text-muted)] font-light leading-relaxed font-readable max-w-[520px]">
-          {t('privacy_page.subtitle')}
-        </p>
-        <p className="mt-6 text-[11px] font-bold text-[var(--text-muted)] tracking-widest uppercase">
-          {t('privacy_page.last_updated')}
-        </p>
-      </div>
-
-      {/* Sections */}
-      <div className="space-y-12">
-        {contentKeys.map((key) => (
-          <section key={key} id={key} className="scroll-mt-24">
-            <h2 className="text-[20px] font-bold text-[var(--text-primary)] mb-4 tracking-tight font-display">
-              {t(`privacy_page.sections.${key}.title`)}
-            </h2>
-            <div className="space-y-4">
-              <p className="text-[15px] text-[var(--text-muted)] leading-relaxed font-light font-readable">
-                {t(`privacy_page.sections.${key}.content`)}
-              </p>
-              
-              {/* Items List (if any) */}
-              {Array.isArray(t(`privacy_page.sections.${key}.items`, { returnObjects: true })) && (
-                <ul className="space-y-2 pt-2">
-                  {(t(`privacy_page.sections.${key}.items`, { returnObjects: true }) as string[]).map((item, i) => (
-                    <li key={i} className="flex items-start gap-3">
-                      <span className="mt-[8px] w-[4px] h-[4px] rounded-[8px] bg-zinc-300 dark:bg-zinc-700 flex-shrink-0" />
-                      <span className="text-[14px] text-[var(--text-muted)] leading-relaxed font-light font-readable">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      {/* Footer note */}
-      <div className="mt-16 pt-8 border-t border-[var(--border-primary)]">
-        <p className="text-[12px] text-[var(--text-muted)]">
-          {t('privacy_page.footer_note')}
-        </p>
-      </div>
-    </HelpCenterLayout>
-  );
-};
+const Privacy: React.FC = () => (
+  <SimpleInfoPage
+    title={title}
+    subtitle={subtitle}
+    eyebrow="Privacy"
+    updatedAt="Last updated May 2026"
+    keywords="Arteo privacy policy, Arteo data, social privacy, account security, profile privacy"
+    jsonLd={{
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: title,
+      description: subtitle,
+      url: 'https://arteosocial.com/privacy',
+      about: 'Privacy policy for Arteo Social'
+    }}
+    sections={[
+      {
+        id: 'overview',
+        title: 'Overview',
+        content: 'Arteo collects the information needed to run accounts, profiles, posts, media, feeds, safety controls, and authentication. We keep privacy information plain so users can understand what powers the product.'
+      },
+      {
+        id: 'data',
+        title: 'Information we process',
+        content: 'Account and product data may include your username, email, profile details, uploaded media, posts, replies, interactions, saved items, device/session metadata, and basic service logs.',
+        items: [
+          'Profile information you choose to publish',
+          'Posts, media, replies, quotes, polls, and interaction records',
+          'Authentication, session, safety, and abuse-prevention signals'
+        ]
+      },
+      {
+        id: 'use',
+        title: 'How data is used',
+        content: 'Data is used to operate Arteo, personalize feeds, maintain account security, prevent spam, improve product reliability, and show public content through profile and post pages.'
+      },
+      {
+        id: 'controls',
+        title: 'Your controls',
+        content: 'You can update profile details, manage sessions, change account privacy options, remove posts, and adjust how you participate in feeds and public discovery.'
+      },
+      {
+        id: 'contact',
+        title: 'Contact',
+        content: 'For privacy questions, use official Arteo support channels. Include the account username and enough context for the team to review the request.'
+      }
+    ]}
+  />
+);
 
 export default Privacy;
-

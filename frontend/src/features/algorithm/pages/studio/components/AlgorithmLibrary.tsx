@@ -37,7 +37,7 @@ const AlgorithmLibrary: React.FC = () => {
                 <div className="p-8 bg-[var(--bg-secondary)] border border-[var(--border-primary)] border-dashed rounded-[8px] flex flex-col items-center justify-center text-center">
                     <Icons.Algorithm size={40} className="text-zinc-500 mb-3" />
                     <span className="text-[12px] font-bold text-zinc-400">Empty</span>
-                    <span className="text-[10px] font-semibold text-zinc-500 mt-1 px-4">Create a plugin in Studio to get started</span>
+                    <span className="text-[10px] font-semibold text-zinc-500 mt-1 px-4">Download a plugin or create one in Studio to get started</span>
                 </div>
             ) : (
                 <div className="space-y-3">

@@ -8,7 +8,7 @@ import { tokenStorage } from './tokenStorage';
  * Follows the Arteo Standard Protocol.
  */
 
-const DEFAULT_API_URL = 'https://acs-production-3833.up.railway.app/api';
+const DEFAULT_API_URL = 'https://api.arteosocial.com/api';
 
 const getBaseUrl = () => {
   if (typeof window === 'undefined') return process.env.REACT_APP_API_URL || DEFAULT_API_URL;
@@ -21,6 +21,7 @@ const getBaseUrl = () => {
 const client = axios.create({
   baseURL: getBaseUrl(),
   withCredentials: true,
+  timeout: 15000,
 });
 
 /**
@@ -109,7 +110,7 @@ client.interceptors.response.use(
       } catch (refreshError) {
         processQueue(refreshError, null);
         tokenStorage.clear();
-        window.location.href = '/login';
+        window.location.href = '/flow/login';
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

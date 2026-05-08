@@ -30,12 +30,41 @@ export interface VotePollData {
   optionId: string;
 }
 
+export interface PostFeedExplanation {
+  totalScore?: string | number;
+  steps?: string[];
+  path?: Array<{
+    step?: string;
+    reasoning?: string;
+    timestamp?: string;
+    scoreDelta?: number;
+    kind?: string;
+    count?: number;
+  }>;
+  algorithm?: {
+    uuid?: string;
+    name?: string;
+    version?: string;
+    installedFromId?: string;
+  } | null;
+  pluginDependencies?: Array<{
+    sourcePluginId?: string;
+    localPluginId?: string;
+    pluginId?: string;
+    name?: string;
+    version?: string;
+    blockCount?: number;
+  }>;
+}
+
 export interface Post {
   uuid: string;
+  routeId?: string;
   shortId?: string;
   userId: string;
   type: 'post' | 'quote' | 'comment' | 'thread';
   content: string;
+  topic?: string;
   threadIndex?: number;
   threadTotal?: number;
   gifUrl?: string;
@@ -71,6 +100,8 @@ export interface Post {
   isBookmarked?: boolean;
   myReaction?: string | null;
   isReposted?: boolean;
+  hasCommented?: boolean;
+  hasQuoted?: boolean;
   isRepostedDisplay?: boolean;
   repostUser?: { username: string; fullName?: string };
   poll?: Poll;
@@ -83,6 +114,7 @@ export interface Post {
   };
   pluginScore?: number;
   reactions?: Array<{ emoji: string; userId: string }>;
+  _whiteBoxExplanation?: PostFeedExplanation | null;
 }
 
 export interface Pagination {
@@ -108,11 +140,12 @@ export interface PostFeedParams {
   location?: string;
   algorithmId?: string;
   topic?: string;
+  refresh?: number;
 }
 
 export interface CreatePostData {
   content: string;
-  visibility?: 'public' | 'followers' | 'mentioned';
+  visibility?: 'public' | 'followers' | 'mentioned' | 'private';
   replySettings?: 'everyone' | 'following' | 'mentioned';
   media?: File[];
   gifUrl?: string;

@@ -37,9 +37,7 @@ export const PostService = {
       });
     }
 
-    const response = await client.post('/posts', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const response = await client.post('/posts', formData);
     return response.data;
   },
 
@@ -88,6 +86,16 @@ export const PostService = {
     return response.data;
   },
 
+  updatePost: async (uuid: string, data: { content: string; topic?: string | null }): Promise<ApiResponse<{ post: Post }>> => {
+    const response = await client.patch(`/posts/${uuid}`, data);
+    return response.data;
+  },
+
+  getEditHistory: async (uuid: string): Promise<ApiResponse<{ history: Array<{ uuid: string; previousContent: string; nextContent: string; createdAt: string }> }>> => {
+    const response = await client.get(`/posts/${uuid}/edit-history`);
+    return response.data;
+  },
+
   quotePost: async (uuid: string, data: CreatePostData): Promise<ApiResponse<Post>> => {
     const formData = new FormData();
     formData.append('content', data.content);
@@ -104,9 +112,7 @@ export const PostService = {
       data.media.forEach(file => formData.append('media', file));
     }
 
-    const response = await client.post(`/posts/${uuid}/quote`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const response = await client.post(`/posts/${uuid}/quote`, formData);
     return response.data;
   },
 
@@ -143,9 +149,7 @@ export const PostService = {
       media.forEach(file => formData.append('media', file));
     }
 
-    const response = await client.post(`/posts/${postUuid}/comments`, formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
+    const response = await client.post(`/posts/${postUuid}/comments`, formData);
     return response.data;
   },
 

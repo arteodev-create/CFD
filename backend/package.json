@@ -15,6 +15,7 @@
     "check": "npm run check:syntax && npm run check:prisma",
     "seed": "node prisma/seed.js",
     "seed:living": "node prisma/seed.js",
+    "seed:quality": "node prisma/seed-quality-posts.js",
     "seed:ecosystem": "node prisma/seed-ecosystem-demo.js",
     "backfill:library-contract": "node scripts/backfill-library-download-contract.js"
   },

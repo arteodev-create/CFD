@@ -18,8 +18,11 @@ class UserMutationRepository {
         return await this.prisma.loginHistory.create({ data: historyItem });
     }
 
-    async revokeSession(sessionId) {
-        return await this.prisma.loginHistory.update({ where: { sessionId }, data: { isActive: false } });
+    async revokeSession(userId, sessionId) {
+        return await this.prisma.loginHistory.updateMany({
+            where: { userId, sessionId },
+            data: { isActive: false }
+        });
     }
 
     async pruneExpiredSessions(days) {

@@ -1,5 +1,5 @@
 import React from 'react';
-import { cn } from '@shared/lib';
+import { cn, getPostRouteId } from '@shared/lib';
 import { Icons } from '@shared/ui';
 import { useOptimisticInteractions } from '@features/post/model';
 import { Post } from '@entities/post/model';
@@ -7,10 +7,11 @@ import { useModal } from '../../../contexts/ModalContext';
 import { MODAL_IDS } from '../../../constants/modalIds';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@shared/ui';
 import { useTranslation } from 'react-i18next';
-import { toast } from 'sonner';
+import { socialToast } from '@shared/ui';
 import { ReactionPicker } from './ReactionPicker';
-import { useSocket } from '@entities/session/model';
+import { useAuthStore, useSocket } from '@entities/session/model';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useAuthRequiredModal } from '@features/auth';
 
 interface InteractionBarProps {
     post: Post;
@@ -30,6 +31,8 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
 }) => {
     const { t } = useTranslation();
     const { openModal } = useModal();
+    const openAuthRequiredModal = useAuthRequiredModal();
+    const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
     const socket = useSocket();
     const { react, like, repost, bookmark } = useOptimisticInteractions();
 
@@ -121,6 +124,10 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
 
     const handleLike = (e: React.MouseEvent) => {
         e.stopPropagation();
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         const nextLiked = !isLiked;
         setLocalState(prev => ({
             ...prev,
@@ -132,6 +139,10 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
 
     const handleRepost = (e: React.MouseEvent) => {
         e.stopPropagation();
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         const nextReposted = !isReposted;
         setLocalState(prev => ({
             ...prev,
@@ -143,13 +154,22 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
 
     const handleBookmark = (e: React.MouseEvent) => {
         e.stopPropagation();
-        setLocalState(prev => ({ ...prev, isBookmarked: !prev.isBookmarked }));
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
+        const nextBookmarked = !isBookmarked;
+        setLocalState(prev => ({ ...prev, isBookmarked: nextBookmarked }));
         bookmark({ uuid: post.uuid, isBookmarked: !!isBookmarked });
     };
 
     const handleReply = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
+        if (!isAuthenticated) {
+            openAuthRequiredModal();
+            return;
+        }
         openModal(MODAL_IDS.CREATE_POST, { parentPost: post });
     };
 
@@ -158,7 +178,7 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
             onClick={(e) => e.stopPropagation()}
             className={cn(
                 "flex items-center gap-2 relative z-30",
-                isActiveDetail ? 'mt-6 border-t border-black pt-4' : 'mt-2',
+                isActiveDetail ? 'mt-6 border-t border-[#eff3f4] pt-4' : 'mt-2',
                 className
             )}
         >
@@ -168,16 +188,20 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
                     <div className="relative">
                         <ReactionPicker 
                             onSelect={(emoji) => {
+                                if (!isAuthenticated) {
+                                    openAuthRequiredModal();
+                                    return;
+                                }
                                 react({ uuid: post.uuid, emoji });
                             }}
                         >
                                 <button 
                                     onClick={(e) => e.stopPropagation()}
                                     className={cn(
-                                        "group flex h-9 items-center gap-2 border border-black px-3 transition-colors outline-none focus:ring-0",
+                                        "group flex h-9 items-center gap-2 rounded-full px-3 transition-colors outline-none focus:ring-0",
                                         post.myReaction 
-                                            ? "text-white bg-black" 
-                                            : "text-[var(--text-primary)] bg-[var(--bg-primary)] hover:bg-[var(--bg-secondary)]"
+                                            ? "text-white bg-[#0f1419]" 
+                                            : "text-[#536471] bg-transparent hover:bg-[#e8f5fd] hover:text-[#1d9bf0]"
                                     )}
                                 >
                                     {post.myReaction ? (
@@ -246,8 +270,10 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
                     <button 
                         onClick={handleLike} 
                         className={cn(
-                            "group flex h-9 min-w-9 items-center justify-center gap-2 border border-black px-2 transition-colors outline-none focus:ring-0",
-                            'bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'
+                            "group flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2 transition-colors outline-none focus:ring-0",
+                            isLiked
+                                ? 'bg-transparent text-[#f91880]'
+                                : 'bg-transparent text-[#536471] hover:text-[#f91880]'
                         )}
                     >
                         <Icons.Heart 
@@ -255,16 +281,16 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
                             weight={isLiked ? "fill" : "regular"}
                             className={cn("transition-colors", isLiked && "scale-110")} 
                         />
-                        <span className="text-[12px] font-black text-[var(--text-primary)] transition-colors">{likeCount || ''}</span>
+                        <span className={cn("text-[13px] transition-colors", isLiked ? "font-bold text-[#f91880]" : "font-normal")}>{likeCount || ''}</span>
                     </button>
 
                     {/* REPLY */}
                     <button 
                         onClick={handleReply} 
-                        className="group flex h-9 min-w-9 items-center justify-center gap-2 border border-black px-2 text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors outline-none focus:ring-0"
+                        className="group flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2 text-[#536471] hover:bg-[#e8f5fd] hover:text-[#1d9bf0] transition-colors outline-none focus:ring-0"
                     >
                         <Icons.Reply size={18} weight="regular" className="group-active:scale-110 transition-transform" />
-                        <span className="text-[12px] font-black group-active:text-[var(--text-primary)]">{replyCount || ''}</span>
+                        <span className="text-[13px] font-normal">{replyCount || ''}</span>
                     </button>
 
                     {/* REPOST & QUOTE */}
@@ -273,38 +299,44 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
                             <button 
                                 onClick={(e) => e.stopPropagation()}
                                 className={cn(
-                                    "group flex h-9 min-w-9 items-center justify-center gap-2 border border-black px-2 transition-colors outline-none focus:ring-0",
-                                    'bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'
+                                    "group flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2 transition-colors outline-none focus:ring-0",
+                                    isReposted
+                                        ? 'bg-transparent text-[#00ba7c]'
+                                        : 'bg-transparent text-[#536471] hover:text-[#00ba7c]'
                                 )}
                             >
                                 <Icons.Repost 
                                     size={18} 
-                                    weight={isReposted ? "bold" : "regular"}
-                                    className={cn("transition-colors", isReposted && "scale-110")} 
+                                    weight="regular"
+                                    className="transition-colors"
                                 />
-                                <span className="text-[12px] font-black text-[var(--text-primary)] transition-colors">{repostCount || ''}</span>
+                                <span className={cn("text-[13px] transition-colors", isReposted ? "font-bold text-[#00ba7c]" : "font-normal")}>{repostCount || ''}</span>
                             </button>
                         </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-52 p-0 border border-black bg-[var(--bg-primary)] shadow-none animate-platinum-in">
+                        <DropdownMenuContent align="start" className="w-52 p-0 border border-[#eff3f4] rounded-2xl bg-white shadow-xl animate-platinum-in">
                             <DropdownMenuItem 
                                 onClick={handleRepost}
                                 className="py-3.5 px-4 cursor-pointer focus:bg-[var(--bg-secondary)]"
                             >
-                                <div className="flex items-center gap-3">
-                                    <Icons.Repost size={18} weight={isReposted ? "bold" : "regular"} className={isReposted ? "text-emerald-500" : "text-[var(--text-muted)]"} />
-                                    <span className={cn("font-bold text-[14px]", isReposted && "text-emerald-500")}>{isReposted ? t('post.unrepost') : t('post.repost')}</span>
+                                <div className="flex w-full items-center justify-between gap-3">
+                                    <span className={cn("font-bold text-[14px] text-[#0f1419]", isReposted && "text-[#00ba7c]")}>{isReposted ? t('post.unrepost') : t('post.repost')}</span>
+                                    <Icons.Repost size={18} weight="regular" className={isReposted ? "text-[#00ba7c]" : "text-[#536471]"} />
                                 </div>
                             </DropdownMenuItem>
                             <DropdownMenuItem 
                                 onClick={(e) => {
                                     e.stopPropagation();
+                                    if (!isAuthenticated) {
+                                        openAuthRequiredModal();
+                                        return;
+                                    }
                                     openModal(MODAL_IDS.CREATE_POST, { quotedPost: post });
                                 }}
                                 className="py-3.5 px-4 cursor-pointer focus:bg-[var(--bg-secondary)]"
                             >
-                                <div className="flex items-center gap-3">
-                                    <Icons.Quote size={18} weight="regular" className="text-[var(--text-muted)]" />
-                                    <span className="font-black text-[14px] text-[var(--text-primary)]">{t('post.quote')}</span>
+                                <div className="flex w-full items-center justify-between gap-3">
+                                    <span className="font-bold text-[14px] text-[#0f1419]">{t('post.quote')}</span>
+                                    <Icons.Quote size={18} weight="regular" className="text-[#536471]" />
                                 </div>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
@@ -316,14 +348,16 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
             <button 
                 onClick={handleBookmark} 
                 className={cn(
-                    "group flex h-9 min-w-9 items-center justify-center gap-2 border border-black px-2 transition-colors outline-none focus:ring-0 ml-auto",
-                    'bg-[var(--bg-primary)] text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]'
+                    "group flex h-9 min-w-9 items-center justify-center gap-2 rounded-full px-2 transition-colors outline-none focus:ring-0 ml-auto",
+                    isBookmarked
+                        ? 'bg-transparent text-[#1d9bf0]'
+                        : 'bg-transparent text-[#536471] hover:text-[#1d9bf0]'
                 )}
             >
                 <Icons.PushPin 
                     size={18} 
                     weight={isBookmarked ? "fill" : "bold"}
-                    className={cn("transition-transform", isBookmarked ? "scale-110 text-[var(--text-primary)]" : "group-hover:scale-110")} 
+                    className={cn("transition-transform", isBookmarked ? "scale-110 text-[#1d9bf0]" : "group-hover:scale-110")} 
                 />
             </button>
 
@@ -332,20 +366,19 @@ export const InteractionBar: React.FC<InteractionBarProps> = ({
                 <DropdownMenuTrigger asChild>
                     <button 
                         onClick={(e) => e.stopPropagation()}
-                    className="group flex h-9 w-9 items-center justify-center border border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] transition-colors outline-none focus:ring-0"
+                    className="group flex h-9 w-9 items-center justify-center rounded-full text-[#536471] hover:text-[#7856ff] transition-colors outline-none focus:ring-0"
                     >
                         <Icons.Share size={17} />
                     </button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-52 p-0 border border-black bg-[var(--bg-primary)] shadow-none animate-platinum-in">
+                <DropdownMenuContent align="end" className="w-52 p-0 border border-[#eff3f4] rounded-2xl bg-white shadow-xl animate-platinum-in">
                     <DropdownMenuItem 
                         onClick={(e) => {
                             e.stopPropagation();
-                            const compact = post.uuid.replace(/-/g, '');
-                            const routeId = post.shortId || `p${parseInt(compact.slice(-8), 16).toString(36)}`;
+                            const routeId = getPostRouteId(post.uuid, post.routeId, post.shortId);
                             const url = `${window.location.origin}/${post.user?.username || 'post'}/status/${routeId}`;
                             navigator.clipboard.writeText(url);
-                            toast.success(t('post.link_copied'));
+                            socialToast.linkCopied();
                         }}
                         className="py-3 px-4 cursor-pointer focus:bg-[var(--bg-secondary)]"
                     >

@@ -184,7 +184,7 @@ class IdentificationController {
     getSessions = AsyncHandler(async (req, res) => {
         const sessions = await IdentificationService.getActiveSessions(req.user.uuid);
         
-        res.success({ sessions: sessions.map(s => TransformUtils.formatSession(s)) });
+        res.success({ sessions: sessions.map(s => TransformUtils.formatSession({ ...s, isCurrent: s.sessionId === req.user.sid })) });
     });
 
     /**
@@ -220,10 +220,16 @@ class IdentificationController {
             const file = (req.files.avatar || req.files.image)[0];
             avatarUrl = MediaService.resolveFileUrl(file);
         }
+        let coverPhotoUrl = validated.coverPhoto;
+        if (req.files && req.files.coverPhoto) {
+            const file = req.files.coverPhoto[0];
+            coverPhotoUrl = MediaService.resolveFileUrl(file);
+        }
 
         const result = await IdentificationService.updateProfile(req.user.uuid, {
             ...validated,
-            avatar: avatarUrl
+            avatar: avatarUrl,
+            coverPhoto: coverPhotoUrl
         });
 
         res.success(result, { message: 'Thông tin hồ sơ danh tính của bạn đã được cập nhật.' });

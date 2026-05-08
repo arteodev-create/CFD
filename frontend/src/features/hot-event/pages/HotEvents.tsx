@@ -7,7 +7,6 @@ import { useQuery } from '@tanstack/react-query';
 import { searchApi } from '@features/search/api';
 import type { ApiResponse } from '@shared/api';
 import { EmptyState } from '@shared/ui';
-import { LoadingSpinner } from '@shared/ui';
 import { EMPTY_STATE_CODES } from '@constants/emptyStates';
 import { queryKeys } from '@shared/lib';
 interface HotEvent {
@@ -53,14 +52,6 @@ const HotEventsContent = () => {
                           (Array.isArray((trendsData as any)?.data) ? (trendsData as any)?.data : []);
     const events = rawEvents.filter(e => e.status !== 'SYNCING' && e.title !== "Updating latest trends...");
 
-    if (loading && !trendsData) {
-        return (
-            <div className="flex flex-col items-center justify-center min-h-[70vh]">
-                <LoadingSpinner size="lg" label="Arteo is analyzing trends..." />
-            </div>
-        );
-    }
-
     return (
         <div className="flex flex-col min-h-full bg-[var(--bg-primary)]">
             <div className="flex flex-col divide-y divide-[var(--border-primary)]/40 pb-24">
@@ -104,7 +95,7 @@ const HotEventsContent = () => {
                              <div className="py-24">
                                 <EmptyState
                                     type={EMPTY_STATE_CODES.SEARCH_EMPTY}
-                                    title={t('hot_events.empty_desc')}
+                                    title={loading ? 'Checking latest trends...' : t('hot_events.empty_desc')}
                                     action={{
                                         label: t('common.retry_now'),
                                         onClick: () => window.location.reload()
@@ -119,8 +110,6 @@ const HotEventsContent = () => {
 };
 
 export default HotEventsContent;
-
-
 
 
 

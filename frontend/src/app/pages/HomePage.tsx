@@ -1,17 +1,15 @@
 import React, { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { HomeFeed } from '@features/feed';
-import { useAlgorithms } from '@features/algorithm/model/AlgorithmContext';
+import HomeFeed from '@features/feed/pages/Home';
 import { useAuthStore } from '@entities/session/model';
 import { MODAL_IDS } from '@constants/modalIds';
 import { useModal } from '../../contexts/ModalContext';
-import MainLayout from '@widgets/layout/MainLayout';
 import FeedHeader from '@widgets/layout/FeedHeader';
+import WhoToFollow from '@widgets/layout/WhoToFollow';
 import { SEO } from '@shared/ui';
 
 const HomePage: React.FC = () => {
   const { t } = useTranslation();
-  const { setActiveAlgoUuid } = useAlgorithms();
   const { showRenewalNotice, setShowRenewalNotice } = useAuthStore();
   const { openModal } = useModal();
 
@@ -25,21 +23,17 @@ const HomePage: React.FC = () => {
   }, [showRenewalNotice, openModal, setShowRenewalNotice]);
 
   return (
-    <MainLayout>
+    <>
       <SEO
         title={t('titles.home') || 'Home'}
         description="Arteo is a fast social feed for creators, communities, and algorithmic discovery."
         keywords="Arteo, social feed, creator network, algorithmic feed, social platform"
       />
 
-      <FeedHeader
-        onAlgoChange={(algoUuid?: string) => {
-          setActiveAlgoUuid(algoUuid ?? null);
-        }}
-      />
+      <FeedHeader />
 
-      <HomeFeed />
-    </MainLayout>
+      <HomeFeed inlineSuggestion={<WhoToFollow inFeed />} />
+    </>
   );
 };
 

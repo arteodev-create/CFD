@@ -11,10 +11,18 @@ interface PrivateRouteProps {
  * Protects routes that require an authenticated user.
  */
 const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
-    const { isAuthenticated } = useAuthStore();
+    const { isAuthenticated, isLoading, token } = useAuthStore();
     const location = useLocation();
 
-    if (!isAuthenticated) {
+    if (isLoading) {
+        return (
+            <div className="flex min-h-screen items-center justify-center bg-white text-[14px] font-semibold text-[#536471]">
+                Loading account...
+            </div>
+        );
+    }
+
+    if (!isAuthenticated || !token) {
         // Redirect to login but save the current location
         return <Navigate to="/flow/login" state={{ from: location }} replace />;
     }
@@ -23,4 +31,3 @@ const PrivateRoute: React.FC<PrivateRouteProps> = ({ children }) => {
 };
 
 export default PrivateRoute;
-

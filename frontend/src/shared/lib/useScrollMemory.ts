@@ -1,107 +1,86 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useNavigationType } from 'react-router-dom';
 import { scrollMemory } from './scrollMemory';
 
 /**
- * useScrollMemory
- * Restores scroll position for a specific scroll container instead of the window.
- * Keeps SPA page transitions isolated between independently scrolling surfaces.
+ * Keeps per-route scroll positions for the persistent app shell scroll container.
+ * The layout no longer remounts between authenticated pages, so we explicitly
+ * save the old route before restoring the next one.
  */
 export function useScrollMemory(key: string | null | undefined, scrollRef: React.RefObject<HTMLElement | null>) {
-  const isRestoring = useRef(false);
-
-  // === 1. Save position ===
-  const lastKeyRef = useRef(key);
-  const isLockedRef = useRef(false);
+  const isRestoringRef = useRef(false);
+  const activeKeyRef = useRef(key);
+  const previousKeyRef = useRef(key);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
-    if (!key || !el) return;
-
-    // Lock saving briefly after key changes to avoid capturing stale scroll from the previous page.
-    if (lastKeyRef.current !== key) {
-        isLockedRef.current = true;
-        lastKeyRef.current = key;
-        // Unlock after the new page has had a moment to settle.
-        const timer = setTimeout(() => { isLockedRef.current = false; }, 100);
-        return () => clearTimeout(timer);
-    }
+    if (!el) return;
 
     const handleScroll = () => {
-      if (isRestoring.current || isLockedRef.current) return;
-      // Save the container scrollTop.
-      scrollMemory.save(key, el.scrollTop);
+      const activeKey = activeKeyRef.current;
+      if (!activeKey || isRestoringRef.current) return;
+      scrollMemory.save(activeKey, el.scrollTop);
     };
 
     el.addEventListener('scroll', handleScroll, { passive: true });
 
     return () => {
+      const activeKey = activeKeyRef.current;
+      if (activeKey) scrollMemory.save(activeKey, el.scrollTop);
       el.removeEventListener('scroll', handleScroll);
     };
-  }, [key, scrollRef]);
-
-  // === 2. Restore position ===
-  const navType = useNavigationType();
+  }, [scrollRef]);
 
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!key || !el) return;
-    
-    // Preserve home/feed position more aggressively than detail-style pages.
-    const isHomePage = key === '/' || key === '/feed';
 
-    if (navType === 'PUSH' && !isHomePage) {
-        // Reset non-home pages on forward navigation.
-        scrollMemory.save(key, 0);
-        el.scrollTop = 0;
-        isRestoring.current = true;
-        requestAnimationFrame(() => { isRestoring.current = false; });
-        return;
+    const previousKey = previousKeyRef.current;
+    if (previousKey && previousKey !== key) {
+      scrollMemory.save(previousKey, el.scrollTop);
     }
 
-    const targetY = scrollMemory.get(key);
-    isRestoring.current = true;
+    previousKeyRef.current = key;
+    activeKeyRef.current = key;
 
-    // Reset to top if there is no saved position or this is a fresh non-home page.
+    const targetY = scrollMemory.get(key);
+    isRestoringRef.current = true;
+
     if (targetY <= 0) {
       el.scrollTop = 0;
-      isRestoring.current = false;
+      requestAnimationFrame(() => {
+        isRestoringRef.current = false;
+      });
       return;
     }
 
-    // Restore patiently because feed content can arrive asynchronously.
-    let rafId: number;
+    let rafId = 0;
     let attempts = 0;
-    const MAX_ATTEMPTS = 150;
+    const maxAttempts = 120;
 
-    const tryRestore = () => {
+    const restore = () => {
       const container = scrollRef.current;
       if (!container) return;
-      attempts++;
-      
-      const currentContentHeight = container.scrollHeight;
-      const neededHeight = targetY + container.clientHeight;
 
-      // Restore once content is tall enough or the wait budget has elapsed.
-      if (currentContentHeight >= neededHeight || attempts >= MAX_ATTEMPTS) {
+      attempts += 1;
+      const canReachTarget = container.scrollHeight >= targetY + container.clientHeight;
+
+      if (canReachTarget || attempts >= maxAttempts) {
         container.scrollTop = targetY;
-        // Apply once more on the next frame to beat browser scroll reset.
         requestAnimationFrame(() => {
-            if (container) container.scrollTop = targetY;
-            isRestoring.current = false; 
+          if (scrollRef.current) scrollRef.current.scrollTop = targetY;
+          isRestoringRef.current = false;
         });
         return;
       }
 
-      rafId = requestAnimationFrame(tryRestore);
+      rafId = requestAnimationFrame(restore);
     };
 
-    rafId = requestAnimationFrame(tryRestore);
+    rafId = requestAnimationFrame(restore);
 
     return () => {
       cancelAnimationFrame(rafId);
-      isRestoring.current = false;
+      isRestoringRef.current = false;
     };
-  }, [key, scrollRef, navType]);
+  }, [key, scrollRef]);
 }
-

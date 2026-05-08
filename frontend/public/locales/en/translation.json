@@ -50,7 +50,8 @@
     "block": "Block",
     "maintenance": "Maintenance",
     "featured": "Featured",
-    "retry_now": "Retry now"
+    "retry_now": "Retry now",
+    "something_went_wrong": "Something went wrong."
   },
   "landing": {
     "hero_title": "Arteo Social Network",
@@ -67,7 +68,7 @@
     "password": "Password",
     "forgot_password": "Forgot password?",
     "continue": "Continue",
-    "back": "Go Back",
+    "back": "Back",
     "verify": "Verify Identity",
     "logout": "Logout",
     "verify_identity_start": "Identify yourself in the Arteo Social",
@@ -77,9 +78,9 @@
     "register_now": "Register Identity Now",
     "already_have_account": "Already an architect?",
     "login_now": "Login Now",
-    "email": "Email Address",
+    "email": "Email",
     "full_name": "Full Name",
-    "create_account": "Create Identity",
+    "create_account": "Create account",
     "strength_weak": "Weak",
     "strength_fair": "Fair",
     "strength_good": "Good",
@@ -104,7 +105,110 @@
       "commitment_title": "Your commitment",
       "commitment_desc": "Use your identity responsibly and respect other people on the network.",
       "confirm_btn": "I agree"
-    }
+    },
+    "next": "Next",
+    "birth_date": "Your birth date",
+    "brand_title": "Arteo Social",
+    "brand_desc": "Sign in, connect, and own your social identity.",
+    "recovery_code": "Recovery code",
+    "verification_sent_to": "Verification code sent to",
+    "resend_code_countdown": "Resend ({{count}}s)",
+    "return_to_login": "Return to login",
+    "return_to_register": "Return to register",
+    "reset_done_desc": "Your password has been updated. You can now sign in with your new password.",
+    "no_pending_verification": "No pending verification email was found. Create an account first.",
+    "terms_prefix": "By creating an account, you agree to the",
+    "terms_link": "Terms of Service",
+    "terms_and": "and",
+    "privacy_link": "Privacy Policy",
+    "steps": {
+      "register_account": "Step 1 / 3",
+      "register_identity": "Step 2 / 3",
+      "verify": "Step 3 / 3",
+      "recovery": "Recovery",
+      "reset_complete": "Step 2 / 2"
+    },
+    "titles": {
+      "welcome_back": "Welcome back",
+      "account": "Your account",
+      "identity": "Your identity",
+      "verify_email": "Verify email",
+      "forgot_password": "Forgot password",
+      "new_password": "Create a new password",
+      "password_changed": "Password changed"
+    },
+    "context": {
+      "login": "Sign in to",
+      "create": "Create an account on",
+      "recover": "Recover your account on",
+      "verify": "Verification code from"
+    },
+    "placeholders": {
+      "identifier": "Phone, username, or email",
+      "username_slug": "username",
+      "email": "Enter your email address",
+      "recovery_email": "Enter your account email",
+      "create_password": "Choose your password",
+      "password": "Enter your password",
+      "password_min": "Minimum 8 characters"
+    },
+    "status": {
+      "processing": "Processing...",
+      "sending": "Sending...",
+      "verifying": "Verifying..."
+    },
+    "errors": {
+      "account_required": "Please enter your email, password, and birth date.",
+      "username_required": "Please choose a username.",
+      "login_required": "Please enter your email or username and password.",
+      "register_failed": "Registration failed.",
+      "login_failed": "Login failed.",
+      "invalid_verification_code": "The verification code is incorrect.",
+      "resend_failed": "Unable to resend the code right now.",
+      "recovery_email_required": "Please enter your email.",
+      "recovery_failed": "Unable to send a recovery code right now.",
+      "recovery_validation": "Recovery code must be 6 characters and the new password must be at least 8 characters.",
+      "reset_failed": "Unable to reset your password.",
+      "username_format": "Username can only contain letters, numbers, and underscores (_).",
+      "admin_access_failed": "Unable to verify admin access"
+    },
+    "renewal": {
+      "title": "Session extended for 30 days",
+      "description": "Arteo has renewed your session so your access stays uninterrupted for another 30 days.",
+      "security_title": "Security note:",
+      "security_desc": "Only keep long-lived sessions enabled on devices you trust."
+    },
+    "sidebar": {
+      "title": "Log in to personalize Arteo",
+      "description": "Create an account or sign in to post, follow people, and keep your Home feed synced."
+    },
+    "required": {
+      "title": "Log in to continue",
+      "description": "This action needs an Arteo account. Log in or register to keep going."
+    },
+    "onboarding": {
+      "document_title": "Complete profile | Arteo",
+      "welcome_user": "Welcome {{username}}",
+      "identity_title": "Your identity",
+      "avatar_title": "Profile photo",
+      "discover_title": "Discover people",
+      "identity_desc": "Tell people who you are and what makes your presence on Arteo recognizable.",
+      "avatar_desc": "A clear image helps people recognize you across conversations and posts.",
+      "discover_desc": "Follow a few people to start shaping your first Arteo feed.",
+      "display_name_placeholder": "Your display name",
+      "bio_placeholder": "Tell people a little about yourself...",
+      "avatar_too_large": "Image is too large. Maximum size is 5MB.",
+      "avatar_preview_alt": "Avatar preview",
+      "save_and_continue": "Save and continue",
+      "skip_this_step": "Skip this step",
+      "avatar_later_desc": "You can update your profile photo later from account settings.",
+      "follow_update_failed": "Unable to update follow status.",
+      "no_suggestions": "No new suggestions",
+      "finish": "Finish",
+      "follow_all": "Follow all",
+      "skip_all": "Skip all"
+    },
+    "admin_login_success": "Admin login successful"
   },
   "feed": {
     "end_of_feed": "You have reached the end of the architectural fragments.",
@@ -299,7 +403,6 @@
   },
   "layout": {
     "admin": "Admin",
-    "appearance": "Appearance",
     "details": "Details",
     "settings": "Settings",
     "feed_board": "Feed board",
@@ -307,15 +410,6 @@
     "likes": "Likes",
     "report_issue": "Report issue",
     "logout": "Logout",
-    "theme_mode": "Theme mode",
-    "navigation_position": "Navigation position",
-    "vertical_left": "Vertical (Left)",
-    "horizontal_top": "Horizontal (Top)",
-    "modal_size": "Modal size",
-    "standard": "Standard",
-    "fullscreen": "Fullscreen",
-    "icon_set": "Icon set",
-    "set_n": "Set {{id}}",
     "wide_mode_title": "Wide mode experience",
     "wide_mode_desc": "This layout is optimized for larger screens to improve visibility and workflow.",
     "get_started": "Get started"
@@ -477,7 +571,9 @@
     "developers": "Developers",
     "directory": "Directory",
     "settings": "Settings",
-    "locations": "Locations"
+    "locations": "Locations",
+    "status": "Status",
+    "byline": "Do Gia Huy By Arteo Social"
   },
   "poll": {
     "votes": "votes",

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { X, ChevronLeft, ChevronRight } from 'lucide-react';
 import VideoPlayer from './VideoPlayer';
+import { getImageUrl } from '@shared/lib';
 
 interface MediaLightboxProps {
     mediaUrls: string[];
@@ -16,6 +17,9 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
     onClose,
     overrideUrl,
 }) => {
+    const resolvedMediaUrls = mediaUrls
+        .map((url) => getImageUrl(url) || url)
+        .filter(Boolean);
     const [currentIndex, setCurrentIndex] = useState(initialIndex);
     const [offsetY, setOffsetY] = useState(0);
     const resetTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -60,10 +64,10 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
 
     const handleNext = useCallback((e?: React.MouseEvent) => {
         e?.stopPropagation();
-        if (currentIndex < mediaUrls.length - 1) {
+        if (currentIndex < resolvedMediaUrls.length - 1) {
             setCurrentIndex(prev => prev + 1);
         }
-    }, [currentIndex, mediaUrls.length]);
+    }, [currentIndex, resolvedMediaUrls.length]);
 
     const handlePrev = useCallback((e?: React.MouseEvent) => {
         e?.stopPropagation();
@@ -103,7 +107,7 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [handleKeyDown]);
 
-    const currentUrl = mediaUrls[currentIndex] || '';
+    const currentUrl = resolvedMediaUrls[currentIndex] || '';
 
     // Helper to check for video
     const isVideo = (url: string) => {
@@ -118,10 +122,10 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
 
     // Auto-close if there are no valid URLs to display
     useEffect(() => {
-        if (mediaUrls.length === 0 || !mediaUrls[currentIndex]) {
+        if (resolvedMediaUrls.length === 0 || !resolvedMediaUrls[currentIndex]) {
             onClose();
         }
-    }, [mediaUrls, currentIndex, onClose]);
+    }, [resolvedMediaUrls, currentIndex, onClose]);
 
     // Calculate opacity based on offset
     const opacity = Math.max(0, 1 - Math.abs(offsetY) / 300);
@@ -162,7 +166,7 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
                 </button>
             )}
 
-            {currentIndex < mediaUrls.length - 1 && (
+            {currentIndex < resolvedMediaUrls.length - 1 && (
                 <button
                     onClick={handleNext}
                     className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-[8px] bg-black/50 text-white hover:bg-white/20 transition-colors z-20"
@@ -213,9 +217,9 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
             </div>
 
             {/* Counter/Index Indicator, optional */}
-            {mediaUrls.length > 1 && (
+            {resolvedMediaUrls.length > 1 && (
                 <div className="absolute top-4 right-4 text-white/80 font-medium z-20" style={{ opacity }}>
-                    {currentIndex + 1} / {mediaUrls.length}
+                    {currentIndex + 1} / {resolvedMediaUrls.length}
                 </div>
             )}
         </motion.div>
@@ -223,4 +227,3 @@ const MediaLightbox: React.FC<MediaLightboxProps> = ({
 };
 
 export default MediaLightbox;
-

@@ -11,6 +11,7 @@ import { queryKeys } from '@shared/lib';
 
 interface CustomFeed {
     uuid: string;
+    slug?: string;
     name: string;
     description: string;
     author: {
@@ -30,6 +31,16 @@ interface FeedDiscoverySectionProps {
 
 const getFeedIcon = (_name: string) => {
     return <Butterfly size={24} weight="thin" />;
+};
+
+const getFeedPath = (feed: CustomFeed) => {
+    const fallbackSlug = String(feed.name || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
+    return `/algorithms/${feed.slug || fallbackSlug || feed.uuid}`;
 };
 
 const FeedDiscoverySection: React.FC<FeedDiscoverySectionProps> = ({ feeds, isLoading }) => {
@@ -61,7 +72,22 @@ const FeedDiscoverySection: React.FC<FeedDiscoverySectionProps> = ({ feeds, isLo
     };
 
     if (isLoading) {
-        return null;
+        return (
+            <div className="border-b border-black bg-white px-6 py-4">
+                <div className="mb-4 h-4 w-32 animate-pulse rounded-full bg-[#eff3f4]" />
+                <div className="space-y-4">
+                    {[0, 1].map((item) => (
+                        <div key={item} className="flex items-center gap-4">
+                            <div className="h-14 w-14 animate-pulse bg-[#eff3f4]" />
+                            <div className="flex-1 space-y-2">
+                                <div className="h-4 w-40 animate-pulse rounded-full bg-[#eff3f4]" />
+                                <div className="h-3 w-64 max-w-full animate-pulse rounded-full bg-[#eff3f4]" />
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </div>
+        );
     }
 
     return (
@@ -80,7 +106,7 @@ const FeedDiscoverySection: React.FC<FeedDiscoverySectionProps> = ({ feeds, isLo
                 {feeds.map((feed) => (
                     <div 
                         key={feed.uuid} 
-                        onClick={() => navigate(`/algorithms/${feed.uuid}`)}
+                        onClick={() => navigate(getFeedPath(feed))}
                         className="px-6 py-7 border-b border-[var(--border-primary)] last:border-0 hover:bg-[var(--bg-secondary)] transition-colors cursor-pointer group flex items-center gap-5"
                     >
                         <div className="w-16 h-16 bg-black flex items-center justify-center text-white shrink-0 overflow-hidden border border-black">
@@ -127,4 +153,3 @@ const FeedDiscoverySection: React.FC<FeedDiscoverySectionProps> = ({ feeds, isLo
 };
 
 export default FeedDiscoverySection;
-

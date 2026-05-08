@@ -10,6 +10,8 @@ export const postApi = {
   createComment: PostService.createComment,
   quotePost: PostService.quotePost,
   deletePost: PostService.deletePost,
+  updatePost: PostService.updatePost,
+  getEditHistory: PostService.getEditHistory,
   votePoll: PostService.votePoll,
   likePost: PostService.likePost,
   unlikePost: PostService.unlikePost,

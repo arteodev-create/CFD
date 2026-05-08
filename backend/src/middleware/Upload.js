@@ -86,6 +86,10 @@ const uploadMultipleFields = (fields) => {
 
 const uploadAvatar = uploadMultipleFields([{ name: 'avatar', maxCount: 1 }]);
 const uploadCoverPhoto = uploadMultipleFields([{ name: 'coverPhoto', maxCount: 1 }]);
+const uploadProfileMedia = uploadMultipleFields([
+  { name: 'avatar', maxCount: 1 },
+  { name: 'coverPhoto', maxCount: 1 }
+]);
 const uploadSingleFile = (fieldName) => uploadMultipleFields([{ name: fieldName, maxCount: 1 }]);
 const uploadPostMedia = uploadMultipleFields([
   { name: 'media', maxCount: 10 },
@@ -145,6 +149,7 @@ module.exports = {
   uploadMultipleFields,
   uploadAvatar,
   uploadCoverPhoto,
+  uploadProfileMedia,
   uploadSingleFile,
   uploadPostMedia,
   deleteFile,

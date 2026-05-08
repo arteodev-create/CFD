@@ -6,6 +6,42 @@ class UserQueryRepository {
     constructor(model, prisma) {
         this.model = model;
         this.prisma = prisma;
+        this._moderationReady = false;
+    }
+
+    async _ensureModerationTables() {
+        if (this._moderationReady) return;
+        await this.prisma.$executeRawUnsafe(`
+            CREATE EXTENSION IF NOT EXISTS pgcrypto;
+            CREATE TABLE IF NOT EXISTS user_blocks (
+                uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+                target_user_id UUID NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                UNIQUE (user_id, target_user_id)
+            );
+            CREATE TABLE IF NOT EXISTS user_mutes (
+                uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+                target_user_id UUID NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                UNIQUE (user_id, target_user_id)
+            );
+        `);
+        this._moderationReady = true;
+    }
+
+    async _hiddenUserIds(userId) {
+        if (!userId) return [];
+        await this._ensureModerationTables();
+        const rows = await this.prisma.$queryRaw`
+            SELECT target_user_id::text AS id FROM user_blocks WHERE user_id = ${userId}::uuid
+            UNION
+            SELECT user_id::text AS id FROM user_blocks WHERE target_user_id = ${userId}::uuid
+            UNION
+            SELECT target_user_id::text AS id FROM user_mutes WHERE user_id = ${userId}::uuid
+        `;
+        return rows.map(row => row.id).filter(Boolean);
     }
 
     get _standardSelect() {
@@ -33,9 +69,12 @@ class UserQueryRepository {
             uuid: true, supabaseAuthId: true, username: true, identityDomain: true, actorUri: true, inboxUrl: true, outboxUrl: true, email: true, password: true,
             fullName: true, isVerified: true, role: true, status: true,
             isAdmin: true, avatar: true, language: true, bio: true, location: true,
+            isPrivate: true,
             coverPhoto: true, website: true, createdAt: true,
-            headline: true, professionalCategory: true,
-            skills: true, emailVerified: true
+            headline: true, professionalCategory: true, pronouns: true, company: true,
+            githubHandle: true, twitterHandle: true, instagramHandle: true,
+            facebookHandle: true, linkedinHandle: true,
+            birthday: true, socialLinks: true, skills: true, emailVerified: true
         };
     }
 
@@ -147,9 +186,10 @@ class UserQueryRepository {
         return await this.prisma.follow.findUnique({ where: { followerId_followingId: { followerId, followingId } } });
     }
 
-    async searchUsers(query, limit = 20) {
+    async searchUsers(query, limit = 20, visitorId = null) {
         const parsed = parseHandle(query);
         const usernameQuery = normalizeUsername(query);
+        const hiddenUserIds = await this._hiddenUserIds(visitorId);
         const users = await this.model.findMany({
             where: {
                 OR: [
@@ -158,7 +198,8 @@ class UserQueryRepository {
                     { identityDomain: { contains: parsed.domain, mode: 'insensitive' } }
                 ],
                 deletedAt: null,
-                status: 'ACTIVE'
+                status: 'ACTIVE',
+                ...(hiddenUserIds.length > 0 ? { uuid: { notIn: hiddenUserIds } } : {})
             },
             select: this._standardSelect,
             take: parseInt(limit),
@@ -177,6 +218,8 @@ class UserQueryRepository {
         if (userId) {
             whereClause.uuid = { not: userId };
             whereClause.followers = { none: { followerId: userId } };
+            const hiddenUserIds = await this._hiddenUserIds(userId);
+            if (hiddenUserIds.length > 0) whereClause.uuid = { not: userId, notIn: hiddenUserIds };
         }
 
         const users = await this.model.findMany({

@@ -10,17 +10,26 @@ export interface PluginAuthor {
 
 export interface Plugin {
   uuid: string;
+  slug?: string;
   name: string;
   description?: string;
   category?: string;
   version?: string;
   tags?: string[];
   code?: string;
+  blocksMetadata?: unknown[];
+  blocks_metadata?: unknown[];
   author?: PluginAuthor;
   isPublic?: boolean;
   is_public?: boolean;
   authorId?: string;
   author_id?: string;
+  installedFromId?: string;
+  installed_from_id?: string;
+  sourcePlugin?: Plugin;
+  source_plugin?: Plugin;
+  isActive?: boolean;
+  is_active?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }

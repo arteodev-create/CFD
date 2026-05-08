@@ -7,9 +7,47 @@ const PluginRepository = require('../plugin/Plugin.Repository');
 const PluginService = require('../plugin/Plugin.Service');
 const { AppError, NotFoundError, AuthorizationError, ErrorCodes } = require('../../core/Errors');
 const { ALGORITHM_CONSTANTS } = require('../../core/Constants');
+const prisma = require('../../config/Prisma.Client');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UUID_GLOBAL_PATTERN = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
+const DEFAULT_HOME_ALGORITHM_NAME = 'Arteo White Box';
+const DEFAULT_INTERACTION_FILTER_CONFIG = {
+    hideLiked: true,
+    hideBookmarked: true,
+    hideReposted: true,
+    hideReacted: true,
+    hideCommented: true,
+    hideQuoted: true,
+    hideOwnPosts: true
+};
+const DEFAULT_HOME_ALGORITHM_PIPELINE = [
+    { id: 'builtin_filter_user_interactions', config: DEFAULT_INTERACTION_FILTER_CONFIG },
+    { id: 'builtin_freshness', config: { weight: 18 } },
+    { id: 'builtin_interactions', config: { weight: 1.2 } },
+    { id: 'builtin_random_jitter', config: { weight: 6 } },
+    { id: 'builtin_diversify', config: { limit_per_author: 1 } },
+    { id: 'builtin_sort' }
+];
+const DEFAULT_HOME_ALGORITHM_WEIGHTS = {
+    code: DEFAULT_HOME_ALGORITHM_PIPELINE,
+    limit_per_author: 1,
+    feedControls: {
+        hideLiked: true,
+        hideBookmarked: true,
+        hideReposted: true,
+        hideReacted: true,
+        hideCommented: true,
+        hideQuoted: true,
+        hideOwnPosts: true,
+        authorPenaltyStart: 16,
+        authorPenaltyStep: 10,
+        topicPenaltyStart: 14,
+        topicPenaltyStep: 8,
+        authorLimit: 3,
+        topicLimit: 4
+    }
+};
 
 /**
  * AlgorithmService: Discovery & Content Delivery Engine.
@@ -29,7 +67,7 @@ class AlgorithmService {
                     const boost = freshnessScore * weight;
                     
                     const post = { ...p, _score: (p._score || 0) + boost };
-                    this._addExplanation(post, 'Freshness', `Boosted by ${boost.toFixed(2)} based on age (${ageHours.toFixed(1)}h)`);
+                    this._addExplanation(post, 'Freshness', `Boosted by ${boost.toFixed(2)} based on age (${ageHours.toFixed(1)}h)`, { scoreDelta: boost, kind: 'freshness' });
                     return post;
                 });
             },
@@ -58,7 +96,7 @@ class AlgorithmService {
                     const boost = score * weight;
                     const post = { ...p, _score: (p._score || 0) + boost };
                     if (boost > 0) {
-                        this._addExplanation(post, 'Interactions', `Popularity boost: +${boost.toFixed(2)}`);
+                        this._addExplanation(post, 'Interactions', `Popularity boost: +${boost.toFixed(2)}`, { scoreDelta: boost, kind: 'interactions' });
                     }
                     return post;
                 });
@@ -88,10 +126,41 @@ class AlgorithmService {
                 });
             },
             'builtin_global': async (posts) => posts, 
+            'builtin_filter_user_interactions': async (posts, config) => {
+                const hideLiked = config.hideLiked !== false;
+                const hideBookmarked = Boolean(config.hideBookmarked);
+                const hideReposted = Boolean(config.hideReposted);
+                const hideReacted = Boolean(config.hideReacted);
+                const hideCommented = Boolean(config.hideCommented);
+                const hideQuoted = Boolean(config.hideQuoted);
+                const hideOwnPosts = Boolean(config.hideOwnPosts);
+                const currentUserId = config.currentUserId;
+
+                return posts.filter(p => {
+                    if (hideLiked && p.isLiked) return false;
+                    if (hideBookmarked && p.isBookmarked) return false;
+                    if (hideReposted && p.isReposted) return false;
+                    if (hideReacted && p.myReaction) return false;
+                    if (hideCommented && p.hasCommented) return false;
+                    if (hideQuoted && p.hasQuoted) return false;
+                    if (hideOwnPosts && currentUserId && String(p.userId || p.user?.uuid) === String(currentUserId)) return false;
+                    return true;
+                });
+            },
+            'builtin_random_jitter': async (posts, config) => {
+                const weight = Number(config.weight ?? 4);
+                return posts.map(p => {
+                    const boost = Math.random() * weight;
+                    const post = { ...p, _score: (p._score || 0) + boost };
+                    this._addExplanation(post, 'Exploration', `Random exploration boost: +${boost.toFixed(2)}`, { scoreDelta: boost, kind: 'random_boost' });
+                    return post;
+                });
+            },
             'builtin_diversify': async (posts, config) => {
                 const limit = parseInt(config.limit_per_author || 1);
                 const seen = {};
                 const result = [];
+                const overflow = [];
                 
                 for (const post of posts) {
                     // ABS v14.1 Platinum: Strict ID normalization
@@ -107,11 +176,15 @@ class AlgorithmService {
                         seen[originalAuthorId] = (seen[originalAuthorId] || 0) + 1;
                         if (reposterId) seen[reposterId] = (seen[reposterId] || 0) + 1;
                         
-                        this._addExplanation(post, 'Diversification', `Authorized: Unique identity pool (Limit: ${limit})`);
+                        this._addExplanation(post, 'Diversification', `Authorized: Unique identity pool (Limit: ${limit})`, { scoreDelta: 0, kind: 'author_diversity' });
                         result.push(post);
+                    } else {
+                        const next = { ...post, _score: (post._score || 0) - 4 };
+                        this._addExplanation(next, 'Feed diversity', 'Reduced to avoid repeating the same author too often', { scoreDelta: -4, kind: 'author_diversity' });
+                        overflow.push(next);
                     }
                 }
-                return result;
+                return [...result, ...overflow];
             },
             'builtin_sort': async (posts) => [...posts].sort((a, b) => (b._score || 0) - (a._score || 0))
         };
@@ -124,13 +197,13 @@ class AlgorithmService {
         if (!posts || posts.length === 0) return posts;
 
         const algo = context.algorithm !== undefined ? context.algorithm : await this.getActiveAlgorithm(userId);
-        const pipeline = (algo && algo.pipeline && algo.pipeline.length > 0) ? algo.pipeline : [
+        const pipeline = this._applyArteoWhiteBoxInteractionLimits(algo?.name, (algo && algo.pipeline && algo.pipeline.length > 0) ? algo.pipeline : [
             { id: 'builtin_freshness', config: { weight: ALGORITHM_CONSTANTS.DEFAULT_PIPELINE.FRESHNESS_WEIGHT } },
             { id: 'builtin_regional', config: { weight: ALGORITHM_CONSTANTS.DEFAULT_PIPELINE.REGIONAL_WEIGHT } },
             { id: 'builtin_interactions', config: { weight: ALGORITHM_CONSTANTS.DEFAULT_PIPELINE.INTERACTIONS_WEIGHT } },
             { id: 'builtin_diversify', config: { limit_per_author: 1 } }, // Enforce diversification by default
             { id: 'builtin_sort' }
-        ];
+        ]);
 
         // Ensure default pipeline also has the limit metadata if it's the fallback
         if (!algo) {
@@ -146,6 +219,7 @@ class AlgorithmService {
      */
     async getActiveAlgorithm(userId) {
         if (!userId) return null;
+        await this.ensureDefaultUserAlgorithm(userId);
         const algo = await AlgorithmRepository.findActive(userId);
         if (!algo) return null;
         
@@ -158,7 +232,10 @@ class AlgorithmService {
 
         // ABS v14.1: Prioritize the specialized 'pipeline' column for DSL/Logic storage.
         // Falls back to weights.code (Legacy Studio) or weights.pipeline if needed.
-        const pipeline = algo.pipeline || weights?.code || weights?.pipeline || (Array.isArray(weights) ? weights : []);
+        const pipeline = this._applyArteoWhiteBoxInteractionLimits(
+            algo.name,
+            algo.pipeline || weights?.code || weights?.pipeline || (Array.isArray(weights) ? weights : [])
+        );
 
         return { 
             uuid: algo.uuid, 
@@ -167,9 +244,57 @@ class AlgorithmService {
             description: algo.description,
             installedFromId: algo.installedFromId,
             pluginDependencies: Array.isArray(weights?.pluginDependencies) ? weights.pluginDependencies : [],
+            feedControls: this._applyArteoWhiteBoxFeedControls(algo.name, weights?.feedControls || {}),
             pipeline,
             limit_per_author: weights?.limit_per_author || algo.limit_per_author || 1
         };
+    }
+
+    /**
+     * Ensures every signed-in identity has an initial Home feed.
+     * The default is a local, active, pinned copy of Arteo White Box.
+     */
+    async ensureDefaultUserAlgorithm(userId) {
+        if (!userId) return null;
+
+        const existingCount = await AlgorithmRepository.model.count({
+            where: { userId, deletedAt: null }
+        });
+        if (existingCount > 0) return null;
+
+        const source = await AlgorithmRepository.findDefaultHomeSource();
+        const resolved = source
+            ? await this._resolvePluginDependenciesForUser(userId, source.weights || {}, source.pipeline || [])
+            : { weights: DEFAULT_HOME_ALGORITHM_WEIGHTS, pipeline: DEFAULT_HOME_ALGORITHM_PIPELINE };
+
+        const defaultAlgorithm = await AlgorithmRepository.create({
+            userId,
+            name: DEFAULT_HOME_ALGORITHM_NAME,
+            shortDescription: source?.shortDescription || 'Transparent default Home ranking for Arteo.',
+            description: source?.description || [
+                'A white-box Home algorithm that publishes what it watches and how it recommends.',
+                'It balances freshness, conversation quality, exploration, and author diversity.'
+            ].join(' '),
+            weights: resolved.weights || DEFAULT_HOME_ALGORITHM_WEIGHTS,
+            pipeline: resolved.pipeline || DEFAULT_HOME_ALGORITHM_PIPELINE,
+            tags: source?.tags || ['official', 'white-box', 'transparent-ranking', 'home'],
+            changelog: source?.changelog || [],
+            imageUrl: source?.imageUrl || null,
+            version: source?.version || '1.0.0',
+            installedFromId: source?.uuid || null,
+            isActive: true,
+            isPinned: true,
+            pinOrder: 1,
+            isPublic: false
+        });
+
+        if (source?.uuid) {
+            AlgorithmRepository.update(source.uuid, { usageCount: { increment: 1 } }).catch(() => {});
+        }
+
+        Logger.info(`[AlgorithmService:DefaultHome] Installed ${DEFAULT_HOME_ALGORITHM_NAME} for user ${userId}`);
+        CacheService.invalidateFeedPatterns(userId).catch(() => {});
+        return defaultAlgorithm;
     }
 
     /**
@@ -195,7 +320,10 @@ class AlgorithmService {
             }
         }
 
-        const pipeline = algo.pipeline || weights?.code || weights?.pipeline || (Array.isArray(weights) ? weights : []);
+        const pipeline = this._applyArteoWhiteBoxInteractionLimits(
+            algo.name,
+            algo.pipeline || weights?.code || weights?.pipeline || (Array.isArray(weights) ? weights : [])
+        );
 
         return {
             uuid: algo.uuid,
@@ -204,6 +332,7 @@ class AlgorithmService {
             description: algo.description,
             installedFromId: algo.installedFromId,
             pluginDependencies: Array.isArray(weights?.pluginDependencies) ? weights.pluginDependencies : [],
+            feedControls: this._applyArteoWhiteBoxFeedControls(algo.name, weights?.feedControls || {}),
             pipeline,
             limit_per_author: weights?.limit_per_author || algo.limit_per_author || 1
         };
@@ -232,10 +361,7 @@ class AlgorithmService {
         }
         
         // Normalize pipeline
-        let normalizedPipeline = pipeline;
-        if (typeof pipeline === 'string') {
-            normalizedPipeline = this.parseDSLToPipeline(pipeline);
-        }
+        const normalizedPipeline = this.normalizePipeline(pipeline);
 
         for (const step of normalizedPipeline) {
             const { id, command, config = {} } = step;
@@ -286,7 +412,7 @@ class AlgorithmService {
                         const hasMedia = p.media && p.media.length > 0;
                         const boost = hasMedia ? weight : 0;
                         const post = { ...p, _score: (p._score || 0) + boost };
-                        if (hasMedia) this._addExplanation(post, 'Media', `Boosted by ${boost.toFixed(2)} for media`);
+                        if (hasMedia) this._addExplanation(post, 'Media', `Boosted by ${boost.toFixed(2)} for media`, { scoreDelta: boost, kind: 'media' });
                         return post;
                     });
                 }
@@ -313,16 +439,15 @@ class AlgorithmService {
             }
         }
 
-        // ABS v15.0 Platinum: MANDATORY FINAL AUTHOR SHIELD
-        // We force limit_per_author: 1 as the ultimate platform invariant.
-        const finalLimit = 1; 
-        currentPosts = await this.BUILTIN_BLOCKS['builtin_diversify'](currentPosts, { 
-            limit_per_author: finalLimit 
-        });
+        const feedbackSignals = await this._getFeedbackSignals(context.currentUserId);
+        currentPosts = this._applyFeedbackPenalties(currentPosts, feedbackSignals, context.algorithm?.feedControls || {});
 
-        if (!normalizedPipeline.some(s => s.id === 'builtin_sort')) {
-            currentPosts.sort((a, b) => (b._score || 0) - (a._score || 0));
-        }
+        currentPosts.sort((a, b) => (b._score || 0) - (a._score || 0));
+
+        currentPosts = this._applyFeedDiversityCap(currentPosts, {
+            authorLimit: context.algorithm?.feedControls?.authorLimit || 3,
+            topicLimit: context.algorithm?.feedControls?.topicLimit || 4
+        });
 
         const executedSteps = normalizedPipeline
             .map(s => s.id || s.command)
@@ -349,6 +474,39 @@ class AlgorithmService {
                 }
             };
         });
+    }
+
+    _applyArteoWhiteBoxInteractionLimits(algoName, pipeline) {
+        if (algoName !== DEFAULT_HOME_ALGORITHM_NAME) return pipeline;
+
+        if (!Array.isArray(pipeline)) return pipeline;
+        const steps = pipeline;
+        let hasInteractionFilter = false;
+        const patchedSteps = steps.map(step => {
+            if (step?.id !== 'builtin_filter_user_interactions') return step;
+            hasInteractionFilter = true;
+            return {
+                ...step,
+                config: {
+                    ...(step.config || {}),
+                    ...DEFAULT_INTERACTION_FILTER_CONFIG
+                }
+            };
+        });
+
+        if (hasInteractionFilter) return patchedSteps;
+        return [
+            { id: 'builtin_filter_user_interactions', config: DEFAULT_INTERACTION_FILTER_CONFIG },
+            ...patchedSteps
+        ];
+    }
+
+    _applyArteoWhiteBoxFeedControls(algoName, feedControls = {}) {
+        if (algoName !== DEFAULT_HOME_ALGORITHM_NAME) return feedControls;
+        return {
+            ...feedControls,
+            ...DEFAULT_INTERACTION_FILTER_CONFIG
+        };
     }
 
     /**
@@ -381,6 +539,18 @@ class AlgorithmService {
         });
 
         return pipeline;
+    }
+
+    normalizePipeline(pipeline) {
+        if (!pipeline) return [];
+        if (typeof pipeline === 'string') return this.parseDSLToPipeline(pipeline);
+        if (!Array.isArray(pipeline)) return [];
+
+        return pipeline.flatMap((step) => {
+            if (!step) return [];
+            if (typeof step === 'string') return this.parseDSLToPipeline(step);
+            return [step];
+        });
     }
 
     async _ensurePluginBlockRegistered(blockId) {
@@ -809,12 +979,153 @@ class AlgorithmService {
     /**
      * Internal: Appends a white-box explanation entry to a post.
      */
-    _addExplanation(post, step, reasoning) {
+    _addExplanation(post, step, reasoning, meta = {}) {
         if (!post._whiteBoxExplanation) {
             post._whiteBoxExplanation = { totalScore: 0, path: [] };
         }
-        post._whiteBoxExplanation.path.push({ step, reasoning, timestamp: new Date() });
+        post._whiteBoxExplanation.path.push({ step, reasoning, timestamp: new Date(), ...meta });
         post._whiteBoxExplanation.totalScore = post._score;
+    }
+
+    async _ensureFeedbackTable() {
+        if (this._feedbackTableReady) return;
+        await prisma.$executeRawUnsafe(`CREATE EXTENSION IF NOT EXISTS pgcrypto`);
+        await prisma.$executeRawUnsafe(`
+            CREATE TABLE IF NOT EXISTS post_feedback (
+                uuid UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL REFERENCES users(uuid) ON DELETE CASCADE,
+                post_id UUID NOT NULL REFERENCES posts(uuid) ON DELETE CASCADE,
+                author_id UUID REFERENCES users(uuid) ON DELETE SET NULL,
+                topic TEXT,
+                action TEXT NOT NULL,
+                reason TEXT,
+                created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+                UNIQUE (user_id, post_id)
+            )
+        `);
+        await prisma.$executeRawUnsafe(`ALTER TABLE post_feedback ADD COLUMN IF NOT EXISTS hashtags TEXT[] DEFAULT ARRAY[]::TEXT[]`);
+        await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_post_feedback_user_author ON post_feedback(user_id, author_id)`);
+        await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS idx_post_feedback_user_topic ON post_feedback(user_id, topic)`);
+        this._feedbackTableReady = true;
+    }
+
+    async _getFeedbackSignals(userId) {
+        if (!userId) return { authors: {}, topics: {} };
+        try {
+            await this._ensureFeedbackTable();
+            const [authorRows, topicRows, hashtagRows] = await Promise.all([
+                prisma.$queryRaw`
+                    SELECT author_id::text AS key, COUNT(*)::int AS count
+                    FROM post_feedback
+                    WHERE user_id = ${userId}::uuid
+                      AND action IN ('not_interested', 'report')
+                      AND author_id IS NOT NULL
+                    GROUP BY author_id
+                `,
+                prisma.$queryRaw`
+                    SELECT LOWER(topic) AS key, COUNT(*)::int AS count
+                    FROM post_feedback
+                    WHERE user_id = ${userId}::uuid
+                      AND action IN ('hide', 'not_interested', 'report')
+                      AND topic IS NOT NULL
+                      AND LENGTH(TRIM(topic)) > 0
+                    GROUP BY LOWER(topic)
+                `,
+                prisma.$queryRaw`
+                    SELECT LOWER(tag) AS key, COUNT(*)::int AS count
+                    FROM post_feedback, UNNEST(COALESCE(hashtags, ARRAY[]::TEXT[])) AS tags(tag)
+                    WHERE user_id = ${userId}::uuid
+                      AND action IN ('hide', 'not_interested', 'report')
+                      AND LENGTH(TRIM(tag)) > 0
+                    GROUP BY LOWER(tag)
+                `
+            ]);
+
+            const topics = {};
+            for (const row of [...topicRows, ...hashtagRows]) {
+                const key = String(row.key || '').toLowerCase();
+                if (!key) continue;
+                topics[key] = (topics[key] || 0) + (Number(row.count) || 0);
+            }
+
+            return {
+                authors: Object.fromEntries(authorRows.map(row => [String(row.key).toLowerCase(), Number(row.count) || 0])),
+                topics
+            };
+        } catch (error) {
+            Logger.warn(`[AlgorithmService] Feedback signals skipped: ${error.message}`);
+            return { authors: {}, topics: {} };
+        }
+    }
+
+    _applyFeedbackPenalties(posts, signals, controls = {}) {
+        const authorSignals = signals?.authors || {};
+        const topicSignals = signals?.topics || {};
+        const authorPenaltyStart = Number(controls.authorPenaltyStart || 16);
+        const authorPenaltyStep = Number(controls.authorPenaltyStep || 10);
+        const topicPenaltyStart = Number(controls.topicPenaltyStart || 14);
+        const topicPenaltyStep = Number(controls.topicPenaltyStep || 8);
+
+        return posts.map(post => {
+            const next = { ...post };
+            const authorKey = String(next.userId || next.user?.uuid || '').toLowerCase();
+            const authorCount = authorSignals[authorKey] || 0;
+            if (authorCount >= 2) {
+                const penalty = Math.min(authorPenaltyStart + (authorCount - 2) * authorPenaltyStep, 56);
+                next._score = (next._score || 0) - penalty;
+                this._addExplanation(next, 'Author feedback', 'Reduced because you hid similar posts', { scoreDelta: -penalty, kind: 'author_penalty', count: authorCount });
+            }
+
+            const topicKeys = this._getPostTopicKeys(next);
+            const topicCount = Math.max(0, ...topicKeys.map(key => topicSignals[key] || 0));
+            if (topicCount >= 2) {
+                const penalty = Math.min(topicPenaltyStart + (topicCount - 2) * topicPenaltyStep, 46);
+                next._score = (next._score || 0) - penalty;
+                this._addExplanation(next, 'Topic feedback', 'Reduced because you show less interest in this topic', { scoreDelta: -penalty, kind: 'topic_penalty', count: topicCount });
+            }
+
+            return next;
+        });
+    }
+
+    _applyFeedDiversityCap(posts, { authorLimit = 3, topicLimit = 4 } = {}) {
+        const authorCounts = {};
+        const topicCounts = {};
+        const primary = [];
+        const overflow = [];
+
+        for (const post of posts) {
+            const authorKey = String(post.userId || post.user?.uuid || 'unknown').toLowerCase();
+            const topicKey = this._getPostTopicKeys(post)[0] || 'untagged';
+            const authorOver = (authorCounts[authorKey] || 0) >= authorLimit;
+            const topicOver = (topicCounts[topicKey] || 0) >= topicLimit;
+
+            authorCounts[authorKey] = (authorCounts[authorKey] || 0) + 1;
+            topicCounts[topicKey] = (topicCounts[topicKey] || 0) + 1;
+
+            if (authorOver || topicOver) {
+                const penalty = authorOver && topicOver ? 10 : 6;
+                const next = { ...post, _score: (post._score || 0) - penalty };
+                this._addExplanation(next, 'Feed diversity', 'Reduced to keep one author or topic from dominating the screen', { scoreDelta: -penalty, kind: 'diversity_cap' });
+                overflow.push(next);
+            } else {
+                primary.push(post);
+            }
+        }
+
+        return [...primary, ...overflow];
+    }
+
+    _getPostTopicKeys(post) {
+        const keys = [];
+        if (post.topic) keys.push(String(post.topic).trim().toLowerCase());
+        if (Array.isArray(post.tags)) {
+            keys.push(...post.tags.map(tag => String(tag).trim().toLowerCase()).filter(Boolean));
+        }
+        const matches = String(post.content || '').match(/#[\p{L}\p{N}_-]+/gu) || [];
+        keys.push(...matches.map(tag => tag.slice(1).trim().toLowerCase()).filter(Boolean));
+        return [...new Set(keys.filter(Boolean))];
     }
 }
 

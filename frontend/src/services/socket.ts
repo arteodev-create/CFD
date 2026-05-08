@@ -14,6 +14,10 @@ interface ServerToClientEvents {
     post_lifespan_updated: (payload: any) => void;
     ALGORITHM_UPDATED: (payload: any) => void;
     ALGO_ACTIVATED: (payload: any) => void;
+    FEED_UPDATED: (payload: any) => void;
+    feed_updated: (payload: any) => void;
+    PLUGIN_UPDATED: (payload: any) => void;
+    plugin_updated: (payload: any) => void;
     admin_notification: (payload: { type: string; title: string; message: string; data: any }) => void;
 }
 
@@ -37,13 +41,15 @@ export const initSocket = (token: string) => {
         return socket;
     }
 
-    const defaultApi = process.env.REACT_APP_API_URL || 'https://acs-production-3833.up.railway.app/api';
+    const defaultApi = process.env.REACT_APP_API_URL || 'https://api.arteosocial.com/api';
     const SOCKET_URL = defaultApi.replace(/\/api$/, '');
 
     socket = io(SOCKET_URL, {
+        path: '/api/socket.io',
         auth: {
             token: token
         },
+        withCredentials: true,
         reconnection: true,
         reconnectionAttempts: 5,
         reconnectionDelay: 1000,

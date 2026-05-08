@@ -7,6 +7,7 @@ const mockUseAuthStore = jest.fn();
 
 jest.mock('@shared/ui', () => ({
   LoadingSpinner: () => <div>Loading</div>,
+  PageLoader: () => <div>Loading</div>,
 }));
 
 jest.mock('@entities/session/model', () => ({
@@ -61,7 +62,7 @@ describe('AppRoutes smoke coverage', () => {
     expect(screen.getByText('Auth page login-identifier')).toBeInTheDocument();
   });
 
-  it.each(['/home', '/tester/status/post-1', '/plugins', '/plugins/store/plugin-1'])(
+  it.each(['/home', '/tester/status/post-1', '/plugins'])(
     'redirects protected route %s to login when signed out',
     async (path) => {
       renderRoute(path);
@@ -76,9 +77,14 @@ describe('AppRoutes smoke coverage', () => {
     expect(await screen.findByText('Home route')).toBeInTheDocument();
   });
 
-  it('renders plugin marketplace detail route when authenticated', async () => {
-    renderRoute('/plugins/store/plugin-1', true);
+  it('renders plugin marketplace detail route publicly', async () => {
+    renderRoute('/plugins/plugin-1');
     expect(await screen.findByText('Plugin detail route')).toBeInTheDocument();
+  });
+
+  it('renders algorithm detail route publicly', async () => {
+    renderRoute('/algorithms/algorithm-1');
+    expect(await screen.findByText('Algorithm detail route')).toBeInTheDocument();
   });
 
   it('renders plugin studio edit route when authenticated', async () => {

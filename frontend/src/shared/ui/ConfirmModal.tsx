@@ -16,10 +16,6 @@ interface ConfirmModalProps {
     actions: ConfirmAction[];
 }
 
-/**
- * Arteo Platinum Action Sheet Modal
- * Inspired by Image 2 - Minimalist, high-radius, clean dividers.
- */
 export const ConfirmModal: React.FC<ConfirmModalProps> = ({ 
     isOpen, 
     onClose, 
@@ -30,36 +26,32 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
     return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[200] flex items-center justify-center px-4">
-                    {/* Backdrop with subtle blur */}
+                <div className="fixed inset-0 z-[200] flex items-center justify-center px-1.5">
                     <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={onClose}
-                        className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+                        className="absolute inset-0 bg-black/35"
                     />
-                    
-                    {/* Modal Container */}
+
                     <motion.div
                         initial={{ opacity: 0, scale: 0.95, y: 10 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                        className="relative w-full max-w-[360px] bg-[var(--bg-primary)] rounded-[8px] overflow-hidden shadow-none border border-black"
+                        className="relative w-full max-w-[360px] overflow-hidden rounded-[6px] border border-[#d1d9e0] bg-white shadow-2xl"
                     >
-                        {/* Header Section */}
-                        <div className="p-6 pb-5 flex flex-col items-start text-left border-b border-[var(--border-primary)]">
-                            <h2 className="text-[18px] font-black text-[var(--text-primary)] tracking-tight mb-2 leading-tight">
+                        <div className="flex flex-col items-start border-b border-[#eff3f4] px-6 py-6 text-left">
+                            <h2 className="text-[18px] font-black leading-tight tracking-tight text-[#0f1419]">
                                 {title}
                             </h2>
                             {description && (
-                                <p className="text-[14px] font-medium text-[var(--text-muted)] leading-relaxed">
+                                <p className="mt-2 max-w-[300px] text-[14px] font-bold leading-relaxed text-[#536471]">
                                     {description}
                                 </p>
                             )}
                         </div>
 
-                        {/* Actions List */}
                         <div className="flex flex-col">
                             {actions.map((action, idx) => (
                                 <button
@@ -69,21 +61,19 @@ export const ConfirmModal: React.FC<ConfirmModalProps> = ({
                                         onClose();
                                     }}
                                     className={cn(
-                                        "w-full px-5 py-4 text-[15px] border-t border-[var(--border-primary)] transition-colors flex items-center justify-between active:bg-[var(--bg-secondary)]",
-                                        action.variant === 'danger' ? 'text-rose-500 font-bold' : 
-                                        action.variant === 'primary' ? 'text-[var(--text-primary)] font-bold' : 
-                                        'text-zinc-500 font-medium',
-                                        "hover:bg-[var(--bg-secondary)]"
+                                        "flex min-h-[54px] w-full items-center border-b border-[#eff3f4] px-5 text-left text-[15px] transition-colors hover:bg-[#f7f9f9] active:bg-[#eff3f4]",
+                                        action.variant === 'danger' ? 'font-bold text-[#ff375f]' :
+                                        action.variant === 'primary' ? 'font-bold text-[#0f1419]' :
+                                        'font-bold text-[#536471]'
                                     )}
                                 >
                                     {action.label}
                                 </button>
                             ))}
-                            
-                            {/* Standard Cancel Button */}
+
                             <button
                                 onClick={onClose}
-                                className="w-full px-5 py-4 text-[15px] border-t border-[var(--border-primary)] text-zinc-500 font-bold hover:bg-[var(--bg-secondary)] active:bg-[var(--bg-secondary)] transition-colors text-left"
+                                className="flex min-h-[54px] w-full items-center px-5 text-left text-[15px] font-bold text-[#536471] transition-colors hover:bg-[#f7f9f9] active:bg-[#eff3f4]"
                             >Cancel</button>
                         </div>
                     </motion.div>

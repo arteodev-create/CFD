@@ -27,7 +27,12 @@ class SitemapController {
             'User-agent: *',
             'Allow: /',
             'Disallow: /admin',
+            'Disallow: /algorithms',
             'Disallow: /flow/',
+            'Disallow: /plugins',
+            'Disallow: /profile',
+            'Disallow: /search',
+            'Disallow: /settings',
             'Disallow: /api/',
             `Sitemap: ${origin}/sitemap.xml`,
             ''

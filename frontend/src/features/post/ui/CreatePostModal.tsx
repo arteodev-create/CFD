@@ -3,18 +3,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence } from 'framer-motion';
 import { X, MapPin } from '@phosphor-icons/react';
 import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '@entities/session/model';
-import { searchApi } from '@features/search/api';
-import { postApi } from '../api';
+import { postApi, utilApi } from '../api';
 import { Post, CreatePostData } from '@entities/post/model';
-import { User } from '@entities/user/model';
-import { Grid } from '@giphy/react-components';
-import { GiphyFetch } from '@giphy/js-fetch-api';
-import { Avatar, BaseModal, LoadingSpinner, useDesignSystem } from '@shared/ui';
-import { cn } from '@shared/lib';
+import { Avatar, BaseModal, LoadingSpinner, socialToast, useDesignSystem } from '@shared/ui';
+import { cn, formatIdentityHandle } from '@shared/lib';
+import { VerificationBadge } from '@entities/verification';
 import { MODAL_IDS } from '../../../constants/modalIds';
 import { useModal } from '../../../contexts/ModalContext';
 import { queryKeys } from '@shared/lib';
+import { getPostRouteId } from '@shared/lib';
+import { getPostErrorMessage } from '../lib/postErrorMessage';
 
 // Modular Sub-components
 import CreatePostHeader from './create-post/CreatePostHeader';
@@ -24,6 +24,7 @@ import QuotedPostPreview from './create-post/QuotedPostPreview';
 import { EmojiClickData, Theme } from 'emoji-picker-react';
 import { LocationPicker, type LocationResult } from '@shared/ui';
 const EmojiPicker = React.lazy(() => import('emoji-picker-react'));
+const GifPickerPanel = React.lazy(() => import('./create-post/GifPickerPanel'));
 
 interface CreatePostModalProps {
     isOpen: boolean;
@@ -64,11 +65,41 @@ export default function CreatePostModal({
     onSuccess
 }: CreatePostModalProps) {
     const { t } = useTranslation();
+    const navigate = useNavigate();
     const { user } = useAuth();
     const queryClient = useQueryClient();
     const { openModal } = useModal();
     const { modalSize } = useDesignSystem();
     const isFullSize = modalSize === 'full';
+    const composeMode = parentPost || parentId ? 'reply' : quotedPost ? 'quote' : 'post';
+    const composeCopy = React.useMemo(() => {
+        const getLabel = (key: string, fallback: string) => {
+            const val = t(key);
+            return val === key ? fallback : val;
+        };
+
+        if (composeMode === 'reply') {
+            return {
+                title: getLabel('post.create.reply_title', 'Reply'),
+                placeholder: getLabel('post.create.reply_placeholder', 'Post your reply'),
+                submitLabel: getLabel('post.create.reply_submit', 'Reply')
+            };
+        }
+
+        if (composeMode === 'quote') {
+            return {
+                title: getLabel('post.create.quote_title', 'Quote'),
+                placeholder: getLabel('post.create.quote_placeholder', 'Add a comment'),
+                submitLabel: getLabel('post.create.quote_submit', 'Quote')
+            };
+        }
+
+        return {
+            title: getLabel('post.create.title', 'New post'),
+            placeholder: getLabel('post.create.placeholder', 'What is happening?'),
+            submitLabel: getLabel('post.create.submit', 'Post')
+        };
+    }, [composeMode, t]);
 
     // Thread State
     const [threadItems, setThreadItems] = useState<ThreadItemData[]>([{
@@ -88,19 +119,22 @@ export default function CreatePostModal({
     const [showLocationPicker, setShowLocationPicker] = useState(false);
     const [locationResults, setLocationResults] = useState<LocationResult[]>([]);
     const [showLocationResults, setShowLocationResults] = useState(false);
+    const [fetchingLinkPreview, setFetchingLinkPreview] = useState(false);
 
     const [replySettings] = useState<'everyone' | 'following' | 'mentioned'>('everyone');
     const [visibility] = useState<'public' | 'followers' | 'mentioned'>('public');
-
-    const [, setShowSuggestions] = useState(false);
-    const [, setSuggestions] = useState<User[]>([]);
 
     const [isSelfDestruct, setIsSelfDestruct] = useState(false);
     const [topic] = useState<string | null>(null);
 
     const fileInputRef = useRef<HTMLInputElement>(null);
-    const textareaRefs = useRef<{ [key: number]: HTMLTextAreaElement | null }>({});
-    const giphyFetch = new GiphyFetch('5fDQ4V4Gi641aB9uJJneSHYrpv0TKszp');
+    const removedPreviewUrlsRef = useRef<Set<string>>(new Set());
+    const attemptedPreviewUrlsRef = useRef<Set<string>>(new Set());
+    const submitLockRef = useRef(false);
+    const draftKey = React.useMemo(() => {
+        const contextId = parentPost?.uuid || parentId || quotedPost?.uuid || 'new';
+        return `arteo:create-post-draft:${contextId}`;
+    }, [parentPost?.uuid, parentId, quotedPost?.uuid]);
 
     const updateActiveItem = React.useCallback((updates: Partial<ThreadItemData>) => {
         setThreadItems(prev => {
@@ -118,11 +152,12 @@ export default function CreatePostModal({
         });
     };
 
-    useEffect(() => {
-        if (isOpen && threadItems.length === 1) {
-            textareaRefs.current[0]?.focus();
-        }
-    }, [isOpen, threadItems.length]);
+    const persistDraftNow = React.useCallback(() => {
+        localStorage.setItem(draftKey, JSON.stringify({
+            threadItems: threadItems.map(item => ({ ...item, media: [], previews: [] })),
+            activeIndex
+        }));
+    }, [activeIndex, draftKey, threadItems]);
 
     useEffect(() => {
         if (initialImage) {
@@ -132,6 +167,44 @@ export default function CreatePostModal({
             });
         }
     }, [initialImage]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        try {
+            const saved = localStorage.getItem(draftKey);
+            if (!saved) return;
+            const parsed = JSON.parse(saved);
+            if (Array.isArray(parsed.threadItems) && parsed.threadItems.length > 0) {
+                setThreadItems(parsed.threadItems.map((item: ThreadItemData) => ({
+                    ...item,
+                    media: [],
+                    previews: []
+                })));
+                setActiveIndex(Number(parsed.activeIndex) || 0);
+            }
+        } catch {
+            localStorage.removeItem(draftKey);
+        }
+    }, [draftKey, isOpen]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+        const hasDraft = threadItems.some(item => item.content.trim() || item.gif || item.poll || item.linkPreview || item.location);
+        const timer = window.setTimeout(() => {
+            if (!hasDraft) {
+                localStorage.removeItem(draftKey);
+                return;
+            }
+            const serializableItems = threadItems.map(item => ({
+                ...item,
+                media: [],
+                previews: []
+            }));
+            localStorage.setItem(draftKey, JSON.stringify({ threadItems: serializableItems, activeIndex }));
+        }, 300);
+
+        return () => window.clearTimeout(timer);
+    }, [activeIndex, draftKey, isOpen, threadItems]);
 
     const handleAddThreadItem = () => {
         const newItem: ThreadItemData = {
@@ -145,37 +218,57 @@ export default function CreatePostModal({
         setThreadItems(prev => [...prev, newItem]);
         setActiveIndex(newIndex);
         
-        // Focus the newly rendered thread.
-        setTimeout(() => {
-            textareaRefs.current[newIndex]?.focus();
-        }, 50);
     };
 
 
-    const handleContentChange = React.useCallback(async (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-        const newContent = e.target.value;
-        updateActiveItem({ content: newContent });
+    const handleContentChange = React.useCallback((index: number, newContent: string) => {
+        updateItem(index, { content: newContent });
+    }, []);
 
-        // Detect mention
-        const pos = e.target.selectionStart;
-        const lastAtIndex = newContent.lastIndexOf('@', pos - 1);
-        if (lastAtIndex !== -1) {
-            const query = newContent.substring(lastAtIndex + 1, pos);
-            if (!query.includes(' ') && !query.includes('\n')) {
-                setShowSuggestions(true);
-                try {
-                    const response = await searchApi.searchUsers(query);
-                    if (response.data && response.data.users) {
-                        setSuggestions(response.data.users);
-                    }
-                } catch (error) {
-                    console.error('Error searching users:', error);
-                }
-                return;
-            }
+    useEffect(() => {
+        const urlRegex = /(https?:\/\/[^\s]+)/g;
+        const urls = activeItem.content.match(urlRegex);
+        const url = urls?.[0];
+
+        if (!url) {
+            if (activeItem.linkPreview) updateActiveItem({ linkPreview: null });
+            return;
         }
-        setShowSuggestions(false);
-    }, [updateActiveItem]);
+
+        if (
+            activeItem.linkPreview?.url === url ||
+            removedPreviewUrlsRef.current.has(url) ||
+            attemptedPreviewUrlsRef.current.has(url) ||
+            activeItem.media.length > 0 ||
+            activeItem.gif
+        ) {
+            return;
+        }
+
+        const timer = setTimeout(async () => {
+            attemptedPreviewUrlsRef.current.add(url);
+            setFetchingLinkPreview(true);
+            try {
+                const response = await utilApi.getLinkPreview(url);
+                const preview = response?.data;
+                if (preview?.url || preview?.title || preview?.image) {
+                    updateActiveItem({ linkPreview: { ...preview, url: preview.url || url } });
+                }
+            } catch (error) {
+                console.warn('Link preview unavailable:', error);
+            } finally {
+                setFetchingLinkPreview(false);
+            }
+        }, 350);
+
+        return () => clearTimeout(timer);
+    }, [activeIndex, activeItem.content, activeItem.gif, activeItem.linkPreview, activeItem.media.length, updateActiveItem]);
+
+    const removeLinkPreview = React.useCallback(() => {
+        const previewUrl = activeItem.linkPreview?.url;
+        if (previewUrl) removedPreviewUrlsRef.current.add(previewUrl);
+        updateActiveItem({ linkPreview: null });
+    }, [activeItem.linkPreview?.url, updateActiveItem]);
 
     const handleMediaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files) {
@@ -223,25 +316,11 @@ export default function CreatePostModal({
     };
 
     const handleEmojiClick = (emojiData: EmojiClickData) => {
-        const textarea = textareaRefs.current[activeIndex];
-        if (!textarea) return;
-
-        const start = textarea.selectionStart;
-        const end = textarea.selectionEnd;
         const text = activeItem.content;
-        const before = text.substring(0, start);
-        const after = text.substring(end);
-        const newContent = before + emojiData.emoji + after;
+        const newContent = `${text}${emojiData.emoji}`;
 
         updateActiveItem({ content: newContent });
         setShowEmojiPicker(false);
-
-        // Place the cursor after the inserted emoji.
-        setTimeout(() => {
-            textarea.focus();
-            const newPos = start + emojiData.emoji.length;
-            textarea.setSelectionRange(newPos, newPos);
-        }, 0);
     };
 
     const handleGifClick = (gif: any, e: any) => {
@@ -266,11 +345,16 @@ export default function CreatePostModal({
     };
 
     const handleSubmit = async () => {
-        if (loading) return;
+        if (loading || submitLockRef.current) return;
         const hasContent = threadItems.some(item => item.content.trim() || (item.media && item.media.length > 0) || item.gif || item.poll);
         if (!hasContent) return;
+        const apiVisibility = visibility === 'mentioned' ? 'private' : visibility;
+        const postingToastId = socialToast.posting();
 
+        persistDraftNow();
+        submitLockRef.current = true;
         setLoading(true);
+        onClose();
         try {
             let previousPostUuid = quotedPost?.uuid;
             let lastCreatedPost: Post | null = null;
@@ -287,7 +371,7 @@ export default function CreatePostModal({
                     } : undefined,
                     gifUrl: item.gif,
                     replySettings,
-                    visibility,
+                    visibility: apiVisibility as CreatePostData['visibility'],
                     linkPreview: item.linkPreview,
                     originalPostId: (i === 0 && quotedPost) ? quotedPost.uuid : undefined,
                     parentId: (i === 0 && (parentPost?.uuid || parentId)) ? String(parentPost?.uuid || parentId) : ((i > 0) ? String(previousPostUuid) : undefined),
@@ -311,10 +395,27 @@ export default function CreatePostModal({
             queryClient.invalidateQueries({ queryKey: queryKeys.feed });
             queryClient.invalidateQueries({ queryKey: ['user-posts'] });
             queryClient.invalidateQueries({ queryKey: ['user-profile'] });
-            onClose();
+            localStorage.removeItem(draftKey);
+            const createdPost = lastCreatedPost;
+            socialToast.posted(postingToastId, createdPost?.user?.username ? () => {
+                const routeId = getPostRouteId(createdPost.uuid, createdPost.routeId, createdPost.shortId);
+                navigate(`/${createdPost.user?.username}/status/${routeId}`);
+            } : undefined);
         } catch (error) {
             console.error('Post creation failed:', error);
+            persistDraftNow();
+            const message = getPostErrorMessage(error, 'Unable to send. Your draft is still saved.');
+            socialToast.postFailed(message, () => {
+                openModal(MODAL_IDS.CREATE_POST, {
+                    quotedPost,
+                    parentId,
+                    parentPost,
+                    onPostCreated,
+                    onSuccess
+                });
+            }, postingToastId);
         } finally {
+            submitLockRef.current = false;
             setLoading(false);
         }
     };
@@ -333,6 +434,10 @@ export default function CreatePostModal({
                         label: 'Save now',
                         variant: 'primary',
                         onClick: () => {
+                            localStorage.setItem(draftKey, JSON.stringify({
+                                threadItems: threadItems.map(item => ({ ...item, media: [], previews: [] })),
+                                activeIndex
+                            }));
                             onClose();
                         }
                     },
@@ -340,8 +445,7 @@ export default function CreatePostModal({
                         label: 'Discard',
                         variant: 'danger',
                         onClick: () => {
-                            const id = (parentPost?.uuid || parentId || 'new');
-                            localStorage.removeItem(`algorithm_draft_${id}`);
+                            localStorage.removeItem(draftKey);
                             onClose();
                         }
                     },
@@ -357,7 +461,7 @@ export default function CreatePostModal({
         } else {
             onClose();
         }
-    }, [threadItems, onClose, openModal, parentPost, parentId]);
+    }, [activeIndex, draftKey, threadItems, onClose, openModal]);
 
     const handleThreadClick = React.useCallback((idx: number) => {
         setActiveIndex(prev => {
@@ -374,6 +478,28 @@ export default function CreatePostModal({
     }, [activeItem.poll, updateActiveItem]);
 
     const canSubmit = threadItems.some(item => item.content.trim() || (item.media && item.media.length > 0) || item.gif || item.poll);
+    const parentAuthor = parentPost?.user || parentPost?.author;
+    const renderParentContent = (content?: string | null) => {
+        if (!content) return null;
+        return content.split(/(@[\w.]+(?:@[\w.-]+)?|#[\p{L}\p{N}_]+)/gu).map((part, index) => {
+            if (part.startsWith('@')) {
+                const username = part.slice(1).split('@')[0];
+                return (
+                    <Link key={`${part}-${index}`} to={`/${username}`} onClick={(event) => event.stopPropagation()} className="font-bold text-[#1d9bf0] hover:underline">
+                        {part}
+                    </Link>
+                );
+            }
+            if (part.startsWith('#')) {
+                return (
+                    <Link key={`${part}-${index}`} to={`/search?q=${encodeURIComponent(part)}&tab=posts`} onClick={(event) => event.stopPropagation()} className="font-bold text-[#1d9bf0] hover:underline">
+                        {part}
+                    </Link>
+                );
+            }
+            return part;
+        });
+    };
 
     return (
         <BaseModal
@@ -385,7 +511,7 @@ export default function CreatePostModal({
             backdropStyle="dim"
             animationType="fadeScale"
             className={cn(
-                "flex flex-col overflow-hidden border-black",
+                "flex flex-col overflow-hidden rounded-[16px] bg-white text-[#0f1419]",
                 isFullSize ? "h-full max-h-none" : "h-fit max-h-[90vh]"
             )}
         >
@@ -393,18 +519,34 @@ export default function CreatePostModal({
             <CreatePostHeader
                 onClose={handleClose}
                 loading={loading}
+                title={composeCopy.title}
             />
 
-            <div className="flex-1 overflow-y-auto px-6 py-6 custom-scrollbar bg-[var(--bg-primary)] md:px-8">
+            <div className="custom-scrollbar flex-1 overflow-y-auto bg-white px-5 py-5 md:px-6">
                 {parentPost && (
-                    <div className="flex gap-4 relative mb-6 border-b border-black pb-6">
+                    <div className="relative mb-6 flex gap-4 border-b border-[#eff3f4] pb-6">
                         <div className="flex flex-col items-center w-[40px] flex-shrink-0">
-                            <Avatar src={parentPost.user?.avatar} username={parentPost.user?.username} size="md" />
-                            <div className="w-px flex-1 bg-black my-2"></div>
+                            <Avatar src={parentAuthor?.avatar} username={parentAuthor?.username} seed={parentAuthor?.uuid} size="md" />
+                            <div className="my-2 w-px flex-1 bg-[#eff3f4]"></div>
                         </div>
-                        <div className="flex-1 pb-2">
-                            <div className="font-bold text-[var(--text-primary)] text-[15px]">@{parentPost.user?.username}</div>
-                            <div className="text-[var(--text-muted)] font-bold text-[15px] line-clamp-3">{parentPost.content}</div>
+                        <div className="min-w-0 flex-1 pb-2">
+                            <div className="mb-1 flex min-w-0 items-center gap-1.5">
+                                <span className="truncate text-[15px] font-bold leading-tight text-[#0f1419]">
+                                    {parentAuthor?.fullName || parentAuthor?.username}
+                                </span>
+                                <VerificationBadge
+                                    isVerified={parentAuthor?.isVerified}
+                                    verificationType={parentAuthor?.verificationType}
+                                    size={15}
+                                    className="shrink-0"
+                                />
+                                <span className="truncate text-[14px] font-bold leading-tight text-[#536471]">
+                                    {formatIdentityHandle(parentAuthor)}
+                                </span>
+                            </div>
+                            <div className="max-h-[118px] overflow-hidden whitespace-pre-wrap break-words text-[15px] font-normal leading-relaxed text-[#0f1419]">
+                                {renderParentContent(parentPost.content)}
+                            </div>
                         </div>
                     </div>
                 )}
@@ -422,7 +564,10 @@ export default function CreatePostModal({
                             onRemoveGif={() => updateActiveItem({ gif: undefined })}
                             onPollOptionChange={handlePollOptionChange}
                             onClick={handleThreadClick}
-                            textareaRef={(el) => { textareaRefs.current[index] = el }}
+                            fetchingLinkPreview={fetchingLinkPreview && index === activeIndex}
+                            onRemoveLinkPreview={removeLinkPreview}
+                            placeholder={composeCopy.placeholder}
+                            threadPlaceholder="Add another post..."
                             onPasteMedia={(files) => {
                                 if (activeItem.media.length + files.length > 4) {
                                     alert(t('post.create.media_limit_reached') || 'Maximum 4 media files.');
@@ -458,10 +603,11 @@ export default function CreatePostModal({
                 onSubmit={handleSubmit}
                 loading={loading}
                 canSubmit={canSubmit}
+                submitLabel={composeCopy.submitLabel}
             />
 
             {showLocationPicker && (
-                <div className="px-6 pb-6 bg-[var(--bg-primary)] md:px-8">
+                <div className="bg-white px-5 pb-5 md:px-6">
                     <LocationPicker 
                         onChange={handleLocationSelect}
                         onResultsFetch={handleLocationResultsFetch}
@@ -483,37 +629,16 @@ export default function CreatePostModal({
                 {showGifPicker && (
                     <div className="fixed inset-0 z-[10010] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-[var(--bg-primary)]/20" onClick={() => setShowGifPicker(false)} />
-                        <div className="relative bg-[var(--bg-primary)] w-full max-w-[340px] h-[420px] overflow-hidden flex flex-col border border-black">
-                            <div className="p-5 border-b border-black flex justify-between items-center bg-[var(--bg-primary)]">
-                                <span className="font-black text-[var(--text-primary)]">Choose GIF</span>
-                                <button onClick={() => setShowGifPicker(false)} className="h-9 w-9 border border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] flex items-center justify-center"><X size={20} weight="bold" /></button>
-                            </div>
-                            <div 
-                                className="flex-1 overflow-y-auto p-3 giphy-no-link"
-                                onClickCapture={(e) => {
-                                    const target = e.target as HTMLElement;
-                                    if (target.closest('a')) {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                    }
-                                }}
-                            >
-                                <Grid 
-                                    width={310} 
-                                    columns={2} 
-                                    fetchGifs={(offset) => giphyFetch.trending({ offset, limit: 10 })} 
-                                    onGifClick={handleGifClick}
-                                    noLink={true}
-                                />
-                            </div>
-                        </div>
+                        <Suspense fallback={<div className="relative flex h-[420px] w-full max-w-[340px] items-center justify-center rounded-[16px] border border-[#eff3f4] bg-white shadow-xl"><LoadingSpinner size="md" /></div>}>
+                            <GifPickerPanel onClose={() => setShowGifPicker(false)} onGifClick={handleGifClick} />
+                        </Suspense>
                     </div>
                 )}
                 {showEmojiPicker && (
                     <div className="fixed inset-0 z-[10010] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-black/20" onClick={() => setShowEmojiPicker(false)} />
-                        <div className="relative z-10 border border-black bg-[var(--bg-primary)] shadow-none animate-in fade-in zoom-in-95 duration-200">
-                            <Suspense fallback={<div className="w-[350px] h-[450px] bg-[var(--bg-primary)] flex items-center justify-center border border-black"><LoadingSpinner size="md" /></div>}>
+                        <div className="relative z-10 overflow-hidden rounded-[16px] border border-[#eff3f4] bg-white shadow-xl animate-in fade-in zoom-in-95 duration-200">
+                            <Suspense fallback={<div className="flex h-[450px] w-[350px] items-center justify-center bg-white"><LoadingSpinner size="md" /></div>}>
                                 <EmojiPicker 
                                     onEmojiClick={handleEmojiClick} 
                                     theme={Theme.DARK} 
@@ -528,17 +653,17 @@ export default function CreatePostModal({
                 {showLocationResults && (
                     <div className="fixed inset-0 z-[10010] flex items-center justify-center p-4">
                         <div className="absolute inset-0 bg-black/20" onClick={() => setShowLocationResults(false)} />
-                        <div className="relative bg-[var(--bg-primary)] w-full max-w-[340px] overflow-hidden flex flex-col border border-black shadow-none animate-in fade-in zoom-in-95 duration-200">
-                            <div className="p-5 border-b border-black flex justify-between items-center bg-[var(--bg-primary)]">
-                                <span className="font-black text-[var(--text-primary)]">Choose location</span>
-                                <button onClick={() => setShowLocationResults(false)} className="h-9 w-9 border border-black text-[var(--text-primary)] hover:bg-[var(--bg-secondary)] flex items-center justify-center"><X size={20} weight="bold" /></button>
+                        <div className="relative flex w-full max-w-[340px] flex-col overflow-hidden rounded-[16px] border border-[#eff3f4] bg-white shadow-xl animate-in fade-in zoom-in-95 duration-200">
+                            <div className="flex items-center justify-between border-b border-[#eff3f4] bg-white p-5">
+                                <span className="font-black text-[#0f1419]">Choose location</span>
+                                <button onClick={() => setShowLocationResults(false)} className="flex h-9 w-9 items-center justify-center rounded-full text-[#0f1419] hover:bg-[#eff3f4]"><X size={20} weight="bold" /></button>
                             </div>
                             <div className="max-h-[300px] overflow-y-auto">
                                 {locationResults.map((result, i) => (
                                     <button
                                         key={result.placeId}
                                         onClick={() => handleLocationSelect(result)}
-                                        className={`w-full text-left px-5 py-4 flex items-center gap-3 hover:bg-[var(--bg-secondary)] transition-colors ${i !== locationResults.length - 1 ? 'border-b border-[var(--border-primary)]' : ''}`}
+                                        className={`flex w-full items-center gap-3 px-5 py-4 text-left transition-colors hover:bg-[#f7f9f9] ${i !== locationResults.length - 1 ? 'border-b border-[#eff3f4]' : ''}`}
                                     >
                                         <MapPin size={20} className="text-[var(--text-muted)] shrink-0" weight="bold" />
                                         <div className="min-w-0">

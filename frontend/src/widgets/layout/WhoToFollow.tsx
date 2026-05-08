@@ -1,13 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CivicService } from '../../services/civic.service';
 import { useSuggestedUsers } from '@entities/user';
-import { User } from '@entities/user/model';
-import { getImageUrl } from '@shared/lib';
+import { formatIdentityHandle } from '@shared/lib';
 import { VerificationBadge } from '../../entities/verification';
 import { UserHoverCard } from '../../entities/user';
 import { Avatar } from '@shared/ui';
-import { User as UserIcon, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { hasCapability } from '@entities/session/model/accessControl';
 import { useAuthStore } from '@entities/session/model';
@@ -79,7 +78,7 @@ const WhoToFollow: React.FC<WhoToFollowProps> = ({ inFeed = false }) => {
                                     />
                                 </div>
                                 <span className="text-[11px] text-zinc-500 font-medium truncate">
-                                    @{user.username}
+                                    {formatIdentityHandle(user)}
                                 </span>
                             </div>
                         </div>
@@ -122,4 +121,3 @@ const WhoToFollow: React.FC<WhoToFollowProps> = ({ inFeed = false }) => {
 };
 
 export default WhoToFollow;
-
